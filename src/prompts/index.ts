@@ -25,13 +25,14 @@ export const NUMBER_RULES = [
 ].join("\n");
 
 /**
- * The Google Docs handoff (Phase 12, user decision 2): offered only when the conversation has a Drive
- * tool that can create files, and only acted on after the user says yes. crawlmark never writes to Google.
+ * The Google Docs handoff (C-D7): the themed Word copy is a saved file the user uploads to Drive themselves; only the
+ * plain HTML copy goes through a Drive connector, after a yes. crawlmark never writes to Google.
  */
 export const DOCS_OFFER =
-  "**Google Docs (only if available).** Only if this conversation has a Google Drive tool that can create files (for example one named \"create_file\"): ask whether to save the report as a Google Doc in their Drive, and say that this puts the report in their Google Drive. " +
-  "Only after a yes: call `export_report` with the same `reportId`, `formats: []` (so no file is written again), `inline: \"html\"` and the same `narrative`, then call the Drive tool with `title` = the inline `title`, `textContent` = the inline `content`, `contentMimeType: \"text/html\"`, and no `parentId` unless the user names a folder. " +
-  "Don't share the file or change its permissions. If no such tool is available, don't mention Google Docs. If the Drive call fails, give the error and the local file path instead.";
+  "**Google Docs.** After the report is written, ask whether they want it as a Google Doc. " +
+  "Default: call `export_report` with the same `reportId`, `formats: [\"gdocs\"]`, the same `narrative` and the same `theme` if one was used, and tell them the saved path of the `.google-docs.docx` file. It keeps the report's theme, layout and tables; charts appear as tables; Google Docs swaps fonts it doesn't have. To get a Google Doc, they upload it at drive.google.com (New, then File upload) and open it with Google Docs, or turn on \"Convert uploads to Google Docs editor format\" in Drive settings so uploads convert by themselves. " +
+  "Only if this conversation has a Google Drive tool that can create files and they would rather you did it: say it puts the report in their Google Drive, and after a yes call `export_report` with `formats: []`, `inline: \"html\"` and the same `narrative`, then the Drive tool with `title` = the inline `title`, `textContent` = the inline `content`, `contentMimeType: \"text/html\"` and no `parentId` unless they name a folder (plain tables, no logo). " +
+  "Never share the file or change its permissions. Never pass a Word file through the chat as base64.";
 
 /** What the commentary may contain and where internal remarks go (export_report's `narrative`). */
 export const COMMENTARY_FORMAT = [
@@ -40,15 +41,16 @@ export const COMMENTARY_FORMAT = [
   "   - Remarks only I should see (caveats, how a number was checked, a note on the client) go in `{ client, internal }` form or in `narrative.internal`: they are saved to a separate internal notes file and never reach the client's files.",
 ].join("\n");
 
-/** "2026-09", "2026-Q3" or "2026-07-01..2026-09-30" as run_report_template arguments. */
+/** "2025", "2026-09", "2026-Q3" or "2026-07-01..2026-09-30" as run_report_template arguments. */
 export function periodArgs(period: string | undefined): { arg: string; label: string } {
   const p = period?.trim();
   if (!p) return { arg: "", label: "for the template's default period" };
+  if (/^\d{4}$/.test(p)) return { arg: `, \`year: "${p}"\``, label: `for ${p}` };
   if (/^\d{4}-\d{2}$/.test(p)) return { arg: `, \`month: "${p}"\``, label: `for ${p}` };
   if (/^\d{4}-Q[1-4]$/i.test(p)) return { arg: `, \`quarter: "${p.toUpperCase()}"\``, label: `for ${p.toUpperCase()}` };
   const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(p);
   if (m) return { arg: `, \`startDate: "${m[1]}"\`, \`endDate: "${m[2]}"\``, label: `for ${m[1]} to ${m[2]}` };
-  throw new Error("period must be YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD");
+  throw new Error("period must be YYYY, YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD");
 }
 
 /** Load a template and replace each `{{name}}` with its value. Unknown placeholders are left as-is. */
@@ -145,9 +147,9 @@ export function registerPrompts(server: McpServer) {
         template: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, "Use a template id such as monthly.").optional().describe("Template id (see list_report_templates). Leave empty to choose from the list."),
         period: z
           .string()
-          .regex(/^(\d{4}-\d{2}|\d{4}-Q[1-4]|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/i, "Use YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD.")
+          .regex(/^(\d{4}|\d{4}-\d{2}|\d{4}-Q[1-4]|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/i, "Use YYYY, YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD.")
           .optional()
-          .describe("YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD. Defaults to the template's period."),
+          .describe("YYYY (a calendar year; the current year is year to date), YYYY-MM, YYYY-Qn or YYYY-MM-DD..YYYY-MM-DD. Defaults to the template's period."),
       },
     },
     ({ client, template: tpl, period }) => {
