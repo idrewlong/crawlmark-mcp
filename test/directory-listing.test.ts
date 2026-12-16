@@ -121,6 +121,7 @@ describe("Claude plugin", () => {
     const walk = (dir: string) => {
       for (const f of readdirSync(dir)) {
         const p = join(dir, f);
+        if (f === ".DS_Store") continue; // git-ignored, so never in the repository the directory reads
         if (statSync(p).isDirectory()) walk(p);
         else files.push(relative(join(root, pluginDir), p).split(sep).join("/"));
       }

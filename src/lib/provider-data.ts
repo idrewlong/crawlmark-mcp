@@ -16,6 +16,7 @@ import { stripSourceFromIssueSnapshots } from "./issue-snapshots.js";
 import { purgeExpired } from "./cache.js";
 import { pruneSnapshots } from "./snapshots.js";
 import { db } from "./store.js";
+import { purgeOldToolCalls } from "./usage.js";
 
 export type DataProvider = "dataforseo" | "ahrefs" | "semrush";
 export type ProcessEntry = "mcp" | "cli";
@@ -102,11 +103,12 @@ export function reconcileRemovedKeys(entry: ProcessEntry = processEntry): PurgeR
 /**
  * The storage rules applied to everything stored, not only when it's next read: expired cache rows (Ahrefs row lists
  * after a day, Semrush responses after 30 days), Semrush figures and Site Audit items after 31 days, Ahrefs
- * figures after 25 months. Runs at startup and, in the MCP server, every few hours.
+ * figures after 25 months, and tool-call usage rows after 365 days. Runs at startup and, in the MCP server, every few hours.
  */
 export function retentionSweep(now = Date.now()): void {
   purgeExpired();
   pruneSnapshots(now);
+  purgeOldToolCalls(now);
 }
 
 let reconciled = false;

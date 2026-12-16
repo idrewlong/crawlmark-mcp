@@ -14,6 +14,7 @@ To do its job, it reads data that you connect it to:
 - **Optional paid SEO data providers**: DataForSEO, Ahrefs or Semrush, with your own API keys.
 - **Optional Google and Bing APIs**: PageSpeed Insights, the Chrome UX Report and Bing Webmaster Tools, with your own API keys.
 - **Websites**: your clients' sites, and any URL you ask it to check, fetched directly or with headless Chrome. Crawls obey robots.txt.
+- **An alert webhook, if you set one**: the scheduled command-line jobs send alert summaries (client domains, findings, and rank or traffic drops) to the incoming webhook in `ALERT_WEBHOOK_URL`, such as a Slack channel. The MCP server never sends them.
 - **Files you point it at**: server access logs and Search Console exports, read from the folders you allow.
 
 ## How it's used and stored
@@ -30,7 +31,7 @@ crawlmark uses this data only to answer your requests: audits, reports and the q
 
 ## Third-party sharing
 
-crawlmark sends requests only to the services above, and only the details each request needs: for example, a site's domain and the keywords you track, sent to your SEO data provider. These services handle that data under their own privacy policies:
+crawlmark sends requests only to the services above, and only the details each request needs: for example, a site's domain and the keywords you track, sent to your SEO data provider. The `log_analysis` tool also downloads Google's published list of crawler IP addresses once a week, to verify Googlebot hits. These services handle that data under their own privacy policies:
 
 - [Google](https://policies.google.com/privacy)
 - [DataForSEO](https://dataforseo.com/privacy-policy)

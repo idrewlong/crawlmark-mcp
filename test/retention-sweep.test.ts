@@ -1,5 +1,6 @@
 // The storage rules run on everything stored, not only when snapshots are next read: retentionSweep deletes
-// Semrush figures after 31 days and expired cache rows, and keeps fresh rows and other providers' figures.
+// Semrush figures after 31 days, expired cache rows and tool-call usage rows older than 365 days, and keeps fresh
+// rows and other providers' figures.
 import { describe, expect, it } from "vitest";
 import { retentionSweep } from "../src/lib/provider-data.js";
 import { db } from "../src/lib/store.js";
@@ -29,5 +30,17 @@ describe("retentionSweep", () => {
     ]);
     const keys = (db.prepare("SELECT key FROM cache WHERE key LIKE 'sweep:%'").all() as { key: string }[]).map((r) => r.key);
     expect(keys).toEqual(["sweep:fresh"]);
+  });
+
+  it("deletes tool-call usage rows older than 365 days and keeps newer ones", () => {
+    const now = Date.parse("2026-10-15T12:00:00Z");
+    const ins = db.prepare("INSERT INTO tool_calls (tool, client, duration_ms, ok, error_class, ts) VALUES (?, 'sweep.example.com', 1, 1, NULL, ?)");
+    ins.run("sweep_old", now - 400 * DAY);
+    ins.run("sweep_new", now - 30 * DAY);
+
+    retentionSweep(now);
+
+    const tools = (db.prepare("SELECT tool FROM tool_calls WHERE tool LIKE 'sweep_%' ORDER BY tool").all() as { tool: string }[]).map((r) => r.tool);
+    expect(tools).toEqual(["sweep_new"]);
   });
 });
