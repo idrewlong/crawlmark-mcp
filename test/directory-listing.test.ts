@@ -7,7 +7,7 @@
  *   mcpName matches server.json's name.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
@@ -122,7 +122,7 @@ describe("Claude plugin", () => {
       for (const f of readdirSync(dir)) {
         const p = join(dir, f);
         if (statSync(p).isDirectory()) walk(p);
-        else files.push(relative(join(root, pluginDir), p));
+        else files.push(relative(join(root, pluginDir), p).split(sep).join("/"));
       }
     };
     walk(join(root, pluginDir));
