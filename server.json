@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.idrewlong/crawlmark-mcp",
+  "title": "Crawlmark SEO",
+  "description": "SEO audits and client reports from Search Console, GA4, Tag Manager, Lighthouse and axe-core.",
+  "repository": {
+    "url": "https://github.com/idrewlong/crawlmark-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/idrewlong/crawlmark-mcp#readme",
+  "version": "0.5.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "crawlmark-mcp",
+      "version": "0.5.1",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

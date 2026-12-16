@@ -1,0 +1,67 @@
+name: MCP Registry
+
+# Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io) when a GitHub
+# release is published. The npm package must already be on npm at the same version: the registry checks
+# that its package.json has the matching mcpName. Never publishes to npm.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish server.json
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # GitHub OIDC login for the io.github.idrewlong namespace
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check versions match
+        run: |
+          set -euo pipefail
+          pkg="$(jq -r .version package.json)"
+          srv="$(jq -r .version server.json)"
+          srv_pkg="$(jq -r '.packages[0].version' server.json)"
+          name="$(jq -r .name server.json)"
+          mcp_name="$(jq -r .mcpName package.json)"
+          if [ "$pkg" != "$srv" ] || [ "$pkg" != "$srv_pkg" ] || [ "$name" != "$mcp_name" ]; then
+            echo "server.json ($name $srv / $srv_pkg) doesn't match package.json ($mcp_name $pkg)"; exit 1
+          fi
+          if [ "${GITHUB_EVENT_NAME}" = "release" ] && [ "${GITHUB_REF_NAME}" != "v$pkg" ]; then
+            echo "Release tag ${GITHUB_REF_NAME} doesn't match package.json v$pkg"; exit 1
+          fi
+          npm view "crawlmark-mcp@$pkg" version >/dev/null
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Log in to the MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        run: ./mcp-publisher publish

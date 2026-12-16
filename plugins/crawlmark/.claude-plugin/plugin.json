@@ -1,0 +1,14 @@
+{
+  "name": "crawlmark",
+  "displayName": "Crawlmark SEO",
+  "version": "0.5.1",
+  "description": "SEO audits and client reports from Google Search Console, GA4, Tag Manager, Lighthouse and axe-core, with optional DataForSEO, Ahrefs or Semrush data. Runs locally.",
+  "author": {
+    "name": "Andrew Long",
+    "url": "https://github.com/idrewlong"
+  },
+  "homepage": "https://github.com/idrewlong/crawlmark-mcp#readme",
+  "repository": "https://github.com/idrewlong/crawlmark-mcp",
+  "license": "MIT",
+  "keywords": ["seo", "search-console", "ga4", "lighthouse", "accessibility", "audit", "reports"]
+}

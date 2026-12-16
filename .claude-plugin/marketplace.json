@@ -1,0 +1,15 @@
+{
+  "name": "crawlmark",
+  "description": "The crawlmark SEO plugin for Claude.",
+  "owner": {
+    "name": "Andrew Long",
+    "url": "https://github.com/idrewlong"
+  },
+  "plugins": [
+    {
+      "name": "crawlmark",
+      "source": "./plugins/crawlmark",
+      "description": "SEO audits and client reports from Search Console, GA4, Tag Manager, Lighthouse and axe-core, running locally."
+    }
+  ]
+}

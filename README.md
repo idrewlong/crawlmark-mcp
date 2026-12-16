@@ -33,6 +33,7 @@ That one command sets up crawlmark and adds it to your AI apps: **Claude Code, C
 |---|---|
 | Claude Code, Claude Desktop, Cursor, Codex, or any MCP client | [npx and the setup wizard](#npx-and-the-setup-wizard) |
 | Claude Desktop | [Claude Desktop bundle (MCPB)](#claude-desktop-bundle-mcpb) |
+| Claude Code, as a plugin | [Claude plugin](#claude-plugin) |
 | Scheduled jobs from a checkout, or development | [From source](#from-source) |
 
 ### npx and the setup wizard
@@ -87,6 +88,22 @@ Download `crawlmark.mcpb` from the [latest release](https://github.com/idrewlong
 A blank field never hides a value in your crawlmark `.env` for the provider fields, so you can choose the provider in a terminal (`CRAWLMARK_HOME=<data folder> npx crawlmark-mcp setup --step provider`) and leave the form empty. Keys typed into the form stay in Claude Desktop; the wizard's keys stay in `.env`.
 
 The bundle doesn't include Chrome. Audits use the Chrome path from the form, or the Chrome installed on your machine. Then ask Claude to run `setup_status`, or use the `getting-started` prompt, to see what's working.
+
+### Claude plugin
+
+The crawlmark plugin adds the MCP server to Claude Code at a pinned version. Set up your credentials once with the wizard (you can skip the step that adds crawlmark to your AI apps), then add the plugin:
+
+```bash
+npx crawlmark-mcp@latest setup
+```
+
+```text
+/plugin install crawlmark --marketplace idrewlong/crawlmark-mcp
+```
+
+On Claude Code older than 2.1.275, add the marketplace first with `/plugin marketplace add idrewlong/crawlmark-mcp`, then run `/plugin install crawlmark@crawlmark`.
+
+The plugin starts `npx -y crawlmark-mcp@<version>` and reads the same `~/.crawlmark` folder as every other install. Running the wizard first also downloads the package, so the plugin's first start doesn't wait for it. See [plugins/crawlmark](plugins/crawlmark/README.md).
 
 ### From source
 
@@ -846,6 +863,11 @@ npm run inspect      # MCP Inspector
 [docs/development.md](docs/development.md) covers the code layout, adding a data source and releasing. [docs/audits.md](docs/audits.md) lists every audit and site-hygiene check.
 
 **Known limits:** the Ahrefs, Semrush and Bing Webmaster Tools integrations and AI-search visibility are in beta (built to the official docs, not yet verified against a live account), and so is local SEO apart from `local_pack`. CI runs the test suite and a packaged-install check on Linux, macOS and Windows, but the AI apps haven't been tried by hand on Windows. OAuth with a Workspace (Internal) app hasn't been tried (personal Gmail in Testing mode has). Tag Manager findings are in `run_audit` only when asked for (`includeTagManager`).
+
+Privacy policy
+--------------
+
+crawlmark runs on your computer and has no telemetry. It keeps its data in `~/.crawlmark` and sends requests only to the services you connect (Google, DataForSEO, Ahrefs, Semrush, Bing and the sites you audit). See [PRIVACY.md](PRIVACY.md) for what it collects, where it's stored, who it's shared with, how long it's kept and how to reach us.
 
 Security
 --------
