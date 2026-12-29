@@ -9,7 +9,7 @@ import { dataForSeoStatus } from "../providers/dataforseo.js";
 import { semrushStatus } from "../providers/semrush.js";
 import { backlinksSummary, competitorDomains, rankedKeywords, searchVolume, serp } from "../providers/seo-data.js";
 import { effectiveHostnames, ga4HostnameBreakdown, ga4Report } from "../providers/ga4.js";
-import { gscInspectUrl, gscQuery } from "../providers/gsc.js";
+import { gscAiQuery, gscInspectUrl, gscQuery } from "../providers/gsc.js";
 import { validateGa4Hostnames } from "../lib/ga4-hostnames.js";
 import { fillGscMonths, gscHistoryView } from "../lib/gsc-monthly.js";
 import { runLighthouse } from "../providers/lighthouse.js";
@@ -58,12 +58,16 @@ export function registerRawTools(server: McpServer) {
       description:
         "Query Google Search Console search analytics for a client. Group by query, page, country, device or date, " +
         "and filter by page or query substring. Free. Defaults to the last complete month. " +
-        "The client's gscExcludeQueries are left out of the rows (set includeExcludedQueries to see raw Search Console numbers).",
+        "The client's gscExcludeQueries are left out of the rows (set includeExcludedQueries to see raw Search Console numbers). " +
+        "scope: \"generativeAi\" shows only Google's AI features (AI Overviews and AI Mode), which are already part of the default overall numbers. Data starts 2026-05-18; it has no position, " +
+        "can't group by query or brandedClassification or filter by query, and gscExcludeQueries don't apply. " +
+        "The brandedClassification dimension is Google's own branded / non-branded split: many properties get no rows, it can't be combined with a query filter, and gscExcludeQueries don't apply.",
       inputSchema: {
         client: clientArg,
         startDate: dateArg.optional(),
         endDate: dateArg.optional(),
-        dimensions: z.array(z.enum(["query", "page", "country", "device", "date"])).optional(),
+        dimensions: z.array(z.enum(["query", "page", "country", "device", "date", "brandedClassification"])).optional(),
+        scope: z.enum(["overall", "generativeAi"]).optional().describe("overall (default) is all of Google Search; generativeAi is only its AI features."),
         pageContains: z.string().optional(),
         queryContains: z.string().optional(),
         rowLimit: z.number().int().min(1).max(25000).optional(),
@@ -71,9 +75,11 @@ export function registerRawTools(server: McpServer) {
       },
       annotations: READ_ONLY,
     },
-    handler("gsc_query", async ({ client, startDate, endDate, ...rest }) =>
-      gscQuery(await resolveClient(client), { ...rangeOrDefault(startDate, endDate), ...rest }),
-    ),
+    handler("gsc_query", async ({ client, startDate, endDate, ...rest }) => {
+      const c = await resolveClient(client);
+      const opts = { ...rangeOrDefault(startDate, endDate), ...rest };
+      return rest.scope === "generativeAi" ? gscAiQuery(c, opts) : gscQuery(c, opts);
+    }),
   );
 
   server.registerTool(
