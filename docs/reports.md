@@ -101,8 +101,8 @@ Five templates are builtin and always there, even with no template file or an in
 
 | id | What it is |
 |---|---|
-| `monthly` | The full monthly report, with the same data as the `monthly_report` tool. Optional sections: `spend`, `cwv`, `gtm`, `ranks`, `ai`, `issues` (technical issues), `indexing` (Google indexing) |
-| `quarterly` | The last complete quarter against the quarter before and the same quarter last year: search, branded split, organic traffic, rank history (when there is stored history), top and moving queries and pages, tracked keywords, opportunities and audit changes. Optional: `cwv`, `issues` |
+| `monthly` | The full monthly report, with the same data as the `monthly_report` tool. Optional sections: `spend`, `cwv`, `gtm`, `ranks`, `ai`, `issues` (technical issues), `indexing` (Google indexing), `ai-search` (AI search performance) |
+| `quarterly` | The last complete quarter against the quarter before and the same quarter last year: search, branded split, organic traffic, rank history (when there is stored history), top and moving queries and pages, tracked keywords, opportunities and audit changes. Optional: `cwv`, `issues`, `ai-search` |
 | `executive` | One page (`layout: onepage`): the key figures, the clicks trend, the top three wins and the three biggest opportunities. It fits one Letter page with the computed highlights (at most three) or a short summary of about 80 words |
 | `technical` | For web teams: the newest local site crawl, Core Web Vitals history, audit changes and AI readiness. Optional: `gtm` (Tag Manager), `issues` (technical issues, up to 30 listed) and `indexing` (Google indexing, up to 25 new URL inspections per run). Sections without data (no crawl saved yet, no CrUX key) are left out and named in "About this report" |
 | `local` | Local SEO: search clicks and impressions, the branded split, the Google Business Profile with its rating, review count and stars (no review text) and the map-pack position for up to five tracked keywords (`local_profile`, **paid**: it runs only with `allowPaid` / `--paid` and a confirmed `gbpPlaceId`, otherwise it is left out of the file; without a confirmed profile "About this report" names it as not included), local-intent searches, landing pages and tracked keywords |
@@ -139,6 +139,8 @@ templates:
     sections:
       - { id: search, type: search_overview, metrics: [clicks, impressions, ctr, position] }
       - { id: brand, type: branded_split }
+      # Clicks and impressions from Google's AI Overviews and AI Mode (free): --include ai-search.
+      - { id: ai-search, type: ai_search, optional: true }
       # ...
       - { id: cwv, type: core_web_vitals_history, optional: true, formFactor: PHONE, weeks: 25 }
       - { id: gtm, type: tag_manager, optional: true, limit: 20 }
@@ -176,6 +178,7 @@ A year-long period (`last_year`, `year_to_date`, `last_12_months`) compares only
 |---|---|---|
 | `search_overview` | Search Console clicks, impressions, CTR and average position vs each comparison | `metrics` |
 | `branded_split` | Branded vs non-branded clicks, impressions, CTR and position | |
+| `ai_search` | Clicks, impressions and CTR from Google's AI features (AI Overviews and AI Mode), their share of all search clicks and impressions, impressions per day, and the top pages. Free, from Search Console. They are part of the search totals, not extra to them. Google gives no position and no queries for them. The data starts on 18 May 2026: a period that ended before then has no section, a period that crosses it is marked partial and has no share, and an earlier period isn't compared. The client's `gscExcludeQueries` can't apply, so the share uses the raw search totals and the file says so. Left out of the file when there were no impressions. Optional section `ai-search` in the builtin `monthly`, `quarterly` and `yearly` | `limit` (10 pages, up to 100) |
 | `organic_traffic` | GA4 organic sessions, users, engagement rate and key events | `metrics` |
 | `top_queries` | Top queries (branded ones marked) | `limit` (20, up to 100), `includeBranded`, `intent: local` (only local-intent searches: "near me", "open now" and the like, or the client's town from its `area`; with none, the top queries overall and a note saying so) |
 | `query_movers`, `page_movers` | Queries or pages that gained or lost the most clicks | `limit` (10, up to 50) |
@@ -225,7 +228,7 @@ crawlmark-cli report --client example.com --template yearly --year 2025 --format
 crawlmark-cli report --client example.com --template yearly --include content-years,issues
 ```
 
-Its sections are the Search Console overview (`search`), `channels`, `page-types`, `pages`, `page-movers`, `content-years` (optional), `wins` and `issues` (optional). `--include content-years,issues` adds the optional ones. Files are named after the year and go in the folder of the year's last month, for example `reports/example.com/2025-12/yearly-2025.pdf`. `--year 2025` (or `year: "2025"` in Claude) works with any template; the current year is year to date.
+Its sections are the Search Console overview (`search`), `ai-search` (optional), `channels`, `page-types`, `pages`, `page-movers`, `content-years` (optional), `wins` and `issues` (optional). `--include content-years,issues` adds the optional ones. Files are named after the year and go in the folder of the year's last month, for example `reports/example.com/2025-12/yearly-2025.pdf`. `--year 2025` (or `year: "2025"` in Claude) works with any template; the current year is year to date.
 
 ### Search Console's 16 months
 
@@ -365,7 +368,7 @@ Limits: 20,000 characters per text, 100,000 characters of client text in one exp
 
 ### Client and internal notes
 
-`{ client, internal }` splits a text. The client part goes into the report files. The internal part, and `narrative.internal` for notes about the whole report, never appears in a client file; it is written to its own file, `<template>-<period>.internal.md` next to the report (readable only by you, and marked `audience: "internal"` in the result's `files`). With `formats: []` nothing is written and the notes come back in the result as `internalNotes`. Keep that file out of what you send.
+`{ client, internal }` splits a text. The client part goes into the report files. The internal part, and `narrative.internal` for notes about the whole report, never appears in a client file; it is written to its own file, `<template>-<period>.internal.md` next to the report (readable only by you, and marked `audience: "internal"` in the result's `files`). With `formats: []` nothing is written and the notes come back in the result as `internalNotes`. Keep that file out of what you send. crawlmark adds one note of its own there, even in a report without commentary: when Google's branded split is far from the one your brand terms give ([Branded queries](clients.md#branded-queries)).
 
 ```
 export_report { client: "example.com", reportId: "rpt_01J...", formats: ["pdf"],
@@ -390,6 +393,10 @@ with every hit listed (at most 5 per term per text). Rewrite those passages, mov
 - `allowTerms` in `branding` allows them for every report, and `blockTerms` adds your own (a client code name, say). Edit these in the YAML by hand; branding setup keeps them as they are.
 
 `report templates validate` (and `validate_report_template`) run the same check on the template's own text (the template, section and block titles, the `text` sections, blocks, cover and footer) and show hits as warnings with their YAML path. `crawlmark-cli report` stops with exit 1 on them before it fetches or spends anything, since a report from cron has no commentary of its own; edit that text in the template file, or allow the term with `branding.allowTerms`.
+
+## Compatibility with 0.5.x
+
+The section `ai_search` is new in 0.6.0. A template file that uses it doesn't load in crawlmark 0.5.1 or earlier: the older version reports the file as invalid and falls back to the builtin templates and branding. Update crawlmark everywhere the file is used (every computer and cron host) first. Files that don't use it load in both, and stored reports render as before.
 
 ## Compatibility with 0.4.0
 

@@ -15,7 +15,7 @@ In Claude Code:
 The plugin has no code of its own. It starts the crawlmark MCP server from npm at a pinned version:
 
 ```text
-npx -y crawlmark-mcp@0.5.1
+npx -y crawlmark-mcp@0.6.0
 ```
 
 The server runs on your computer. It needs Node 22.13 or later, and Google Chrome for Lighthouse, accessibility and rendering checks.

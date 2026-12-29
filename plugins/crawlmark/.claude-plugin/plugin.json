@@ -1,7 +1,7 @@
 {
   "name": "crawlmark",
   "displayName": "Crawlmark SEO",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "SEO audits and client reports from Google Search Console, GA4, Tag Manager, Lighthouse and axe-core, with optional DataForSEO, Ahrefs or Semrush data. Runs locally.",
   "author": {
     "name": "Andrew Long",

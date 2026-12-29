@@ -2,7 +2,7 @@
   "mcpServers": {
     "crawlmark": {
       "command": "npx",
-      "args": ["-y", "crawlmark-mcp@0.5.1"]
+      "args": ["-y", "crawlmark-mcp@0.6.0"]
     }
   }
 }
