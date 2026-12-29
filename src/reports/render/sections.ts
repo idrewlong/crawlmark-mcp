@@ -1006,7 +1006,7 @@ export const SECTION_MAPPERS: Record<string, Mapper> = {
         kind: "table",
         title: `Pages competing for the same query${found(data.cannibalization.total, cn.length)}`,
         header: ["Query", "Pages (share of impressions)", "Impressions"],
-        rows: cn.map((r) => [d(r.query), r.pages.flatMap((p, i) => [...(i ? [t(", ")] : []), ...pagePath(p.page, ctx.domain), t(` (${Math.round(p.impressionShare * 100)}%)`)]), cell(fmtInt(r.totalImpressions))]),
+        rows: cn.map((r) => [d(r.query), r.pages.flatMap((p, i) => [...(i ? [t(", ")] : []), ...pagePath(p.page, ctx.domain), t(` (${Math.round(p.impressionShare)}%)`)]), cell(fmtInt(r.totalImpressions))]),
         numeric: [false, false, true],
       });
     }
