@@ -52,6 +52,7 @@ export const DEFAULT_SECTION_IDS: Record<SectionType, string> = {
   site_crawl: "crawl",
   bing_overview: "bing",
   ai_readiness: "ai",
+  ai_search: "ai-search",
   local_profile: "local",
   ai_visibility: "ai-visibility",
   technical_issues: "issues",

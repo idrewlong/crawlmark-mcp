@@ -2,6 +2,7 @@
  * The TemplateReport model (12.A.2) shared by runTemplate, the highlights and
  * every renderer. Types only, so renderers never load provider code.
  */
+import type { GoogleSplit } from "../analysis/branded.js";
 import type { DateRange } from "../lib/dates.js";
 import type { Comparison, CoverSpec, ThemeId } from "./templates/schema.js";
 import type { TemplateSource } from "./templates/load.js";
@@ -63,6 +64,41 @@ export interface BrandedSplitData {
   queryRows: { current: number; previous: number; limit: number };
   note: string;
   brandTerms: string[];
+  /** Google's own split, a cross-check for the operator. Client files never show it. Absent before 0.6.0. */
+  googleSplit?: GoogleSplit;
+}
+
+/** AI-scope totals: Google reports no position. */
+export type AiTotals = Omit<PeriodTotals, "position">;
+export interface AiComparedTotals {
+  clicks: { value: number; change: number | null };
+  impressions: { value: number; change: number | null };
+  ctr: { value: number; change: number | null };
+  previous: AiTotals;
+}
+
+/** Google's AI features (AI Overviews, AI Mode) in Search Console: part of the search totals, never extra to them. */
+export interface AiSearchData {
+  range: DateRange;
+  current: AiTotals;
+  /** The range starts before Google has AI figures: they cover `dataFrom` onward only. */
+  partial: boolean;
+  dataFrom: string;
+  vsPreviousPeriod: AiComparedTotals | null;
+  vsPreviousYear: AiComparedTotals | null;
+  /** Why a comparison asked for is null (plain text, safe for a client file). */
+  comparisonReasons: Partial<Record<Comparison, string>>;
+  /** AI features' percent of all search clicks and impressions (the raw totals, nothing excluded). Null on a partial range. */
+  share: { clicks: number | null; impressions: number | null; overall: { clicks: number; impressions: number } } | null;
+  shareReason?: string;
+  /** The client leaves queries out elsewhere; these figures and the share include them. */
+  exclusionsIgnored?: true;
+  /** Counted per page, so they needn't add up to `current`. */
+  pages: ({ keys: string[] } & AiTotals)[];
+  daily?: DailySeries<DailySearchPoint>;
+  note: string;
+  /** Raw error text of parts that failed (tool result only, never rendered). */
+  errors?: Partial<Record<Comparison | "share" | "pages", string>>;
 }
 
 export interface OrganicTrafficData {

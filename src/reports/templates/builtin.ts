@@ -15,6 +15,7 @@ export const BUILTIN_MONTHLY: TemplateSpec = {
   sections: [
     { id: "search", type: "search_overview", metrics: ["clicks", "impressions", "ctr", "position"] },
     { id: "brand", type: "branded_split" },
+    { id: "ai-search", type: "ai_search", optional: true },
     { id: "traffic", type: "organic_traffic", metrics: ["sessions", "users", "engagementRate", "keyEvents"] },
     { id: "queries", type: "top_queries", limit: 20 },
     { id: "query-movers", type: "query_movers", limit: 10 },
@@ -47,6 +48,7 @@ export const BUILTIN_QUARTERLY: TemplateSpec = {
   sections: [
     { id: "search", type: "search_overview", metrics: ["clicks", "impressions", "ctr", "position"] },
     { id: "brand", type: "branded_split" },
+    { id: "ai-search", type: "ai_search", optional: true },
     { id: "traffic", type: "organic_traffic", metrics: ["sessions", "users", "engagementRate", "keyEvents"] },
     { id: "ranks", type: "rank_trend", since: "180d" },
     { id: "queries", type: "top_queries", limit: 15, includeBranded: false },
@@ -119,6 +121,7 @@ export const BUILTIN_YEARLY: TemplateSpec = {
   contents: true,
   sections: [
     { id: "search", type: "search_overview", metrics: ["clicks", "impressions", "ctr", "position"] },
+    { id: "ai-search", type: "ai_search", optional: true },
     { id: "channels", type: "channel_yoy" },
     { id: "page-types", type: "page_groups" },
     { id: "pages", type: "top_pages", limit: 15 },
@@ -166,6 +169,8 @@ templates:
     sections:
       - { id: search, type: search_overview, metrics: [clicks, impressions, ctr, position] }
       - { id: brand, type: branded_split }
+      # Clicks and impressions from Google's AI Overviews and AI Mode (free): --include ai-search.
+      - { id: ai-search, type: ai_search, optional: true }
       - { id: traffic, type: organic_traffic, metrics: [sessions, users, engagementRate, keyEvents] }
       - { id: queries, type: top_queries, limit: 20 }
       - { id: query-movers, type: query_movers, limit: 10 }
@@ -201,6 +206,7 @@ templates:
     sections:
       - { id: search, type: search_overview, metrics: [clicks, impressions, ctr, position] }
       - { id: brand, type: branded_split }
+      - { id: ai-search, type: ai_search, optional: true }
       - { id: traffic, type: organic_traffic, metrics: [sessions, users, engagementRate, keyEvents] }
       - { id: ranks, type: rank_trend, since: 180d }
       - { id: queries, type: top_queries, limit: 15, includeBranded: false }

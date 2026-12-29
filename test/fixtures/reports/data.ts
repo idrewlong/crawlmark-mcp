@@ -6,7 +6,7 @@
 import type { StoredAudit } from "../../../src/analysis/diff.js";
 import type { Finding } from "../../../src/analysis/findings.js";
 import { RE2JS } from "re2js";
-import type { GscQueryOptions, GscRow } from "../../../src/providers/gsc.js";
+import type { GscAiRow, GscQueryOptions, GscRow } from "../../../src/providers/gsc.js";
 
 export const CLIENT = {
   slug: "example.com",
@@ -80,6 +80,7 @@ export function gscQuery(_client: unknown, opts: GscQueryOptions): GscRow[] {
   // In the previous month "leak detection" did much better, so it shows up as a loser.
   const adj = (q: string, c: number) => (q === "leak detection" && opts.startDate === "2026-08-01" ? c * 3 : c);
   if (dims === "query") return QUERIES.map(([q, c, i, p]) => row([q], Math.round(adj(q, c) * k), Math.round(i * k), p + (k < 1 ? 0.7 : 0)));
+  if (dims === "") return [gscTotals(_client, opts)];
   if (dims === "page") return PAGES.map(([u, c, i, p]) => row([u], Math.round(c * k), Math.round(i * k), p + (k < 1 ? 0.4 : 0)));
   if (dims === "date") {
     const t = gscTotals(_client, opts);
@@ -97,6 +98,23 @@ export function gscQuery(_client: unknown, opts: GscQueryOptions): GscRow[] {
     ];
   }
   return [];
+}
+
+/** Release 0.6.0: Google's AI features. Like Google, no rows before 18 May 2026 and no position. */
+export function gscAiQuery(_client: unknown, opts: GscQueryOptions): GscAiRow[] {
+  const k = scale(opts.startDate);
+  const ai = (keys: string[], c: number, i: number): GscAiRow => ({ keys, clicks: c, impressions: i, ctr: i ? Number(((c / i) * 100).toFixed(2)) : 0 });
+  if (opts.endDate < "2026-05-18") return [];
+  const clicks = Math.round(28 * k);
+  const impressions = Math.round(2400 * k);
+  const dim = opts.dimensions?.[0];
+  if (dim === "page") return [ai(["https://example.com/blog/water-heaters"], Math.round(18 * k), Math.round(1500 * k)), ai(["https://example.com/services/emergency"], Math.round(9 * k), Math.round(1100 * k))].slice(0, opts.rowLimit);
+  if (dim === "date") {
+    const start = opts.startDate < "2026-05-18" ? "2026-05-18" : opts.startDate;
+    const im = dailySplit(start, opts.endDate, impressions);
+    return dailySplit(start, opts.endDate, clicks).map((d, i) => ai([d.date], d.value, im[i]!.value));
+  }
+  return [ai([], clicks, impressions)];
 }
 
 /** Every date from start to end (inclusive), YYYY-MM-DD. */

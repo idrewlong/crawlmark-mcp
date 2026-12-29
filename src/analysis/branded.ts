@@ -80,6 +80,45 @@ export function compareSplit(current: SplitTotals, previous: SplitTotals): Split
   };
 }
 
+/**
+ * Google's own branded / non-branded split (Search Console's brandedClassification), a cross-check on the brand terms.
+ * It counts every query, so gscExcludeQueries aren't left out. `internalNote` is for the operator, never a client file.
+ */
+export type GoogleSplit =
+  | { available: true; branded: { clicks: number; impressions: number }; nonBranded: { clicks: number; impressions: number }; brandedShareOfClicks: number | null; internalNote?: string }
+  | { available: false; reason: string };
+
+/** Google's rows as a split. The values' casing is unconfirmed, so it and any separator are ignored. */
+export function parseGoogleSplit(rows: QueryRow[]): GoogleSplit {
+  const sum = { BRANDED: { clicks: 0, impressions: 0 }, NONBRANDED: { clicks: 0, impressions: 0 } };
+  let known = 0;
+  for (const r of rows) {
+    const key = (r.keys[0] ?? "").toUpperCase().replace(/[^A-Z]/g, "");
+    if (key !== "BRANDED" && key !== "NONBRANDED") continue;
+    known++;
+    sum[key].clicks += r.clicks;
+    sum[key].impressions += r.impressions;
+  }
+  if (!known) return { available: false, reason: "Google has no branded classification for this property and period." };
+  const total = sum.BRANDED.clicks + sum.NONBRANDED.clicks;
+  return { available: true, branded: sum.BRANDED, nonBranded: sum.NONBRANDED, brandedShareOfClicks: total ? Number(((sum.BRANDED.clicks / total) * 100).toFixed(1)) : null };
+}
+
+/** Both sides need this many classified clicks before a difference means anything. */
+export const MIN_CLASSIFIED_CLICKS = 50;
+export const MIN_SHARE_GAP_POINTS = 10;
+
+/** The operator's note when the two branded shares of clicks are at least 10 points apart. */
+export function brandDisagreementNote(google: { branded: number; total: number }, own: { branded: number; total: number }): string | undefined {
+  if (google.total < MIN_CLASSIFIED_CLICKS || own.total < MIN_CLASSIFIED_CLICKS) return undefined;
+  const g = (google.branded / google.total) * 100;
+  const o = (own.branded / own.total) * 100;
+  // Rounded so that floating-point noise can't turn exactly 10 points into 9.99.
+  const gap = Number(Math.abs(g - o).toFixed(6));
+  if (gap < MIN_SHARE_GAP_POINTS) return undefined;
+  return `Google classes ${g.toFixed(1)}% of clicks as branded; the client's brand terms give ${o.toFixed(1)}% (${gap.toFixed(1)} points apart). The brand terms may ${g > o ? "miss a name or spelling" : "be too broad"}: check them with the review-brand-terms prompt.`;
+}
+
 export const QUERY_TOTALS_NOTE =
   "Branded and non-branded totals are built from Search Console query rows, which leave out anonymized queries (rare queries Google withholds), " +
   "so branded + non-branded will not add up to the site totals in vsPreviousMonth. Use them for the split, not as site totals.";

@@ -179,6 +179,8 @@ const sectionSchemas = [
   z.strictObject({ ...common, type: z.literal("ai_visibility"), mode: z.enum(["mentions", "metrics"]).optional(), platform: z.enum(["google", "chat_gpt"]).optional(), limit: limit(50) }),
   // llms.txt and AI crawler access from the newest saved audit (free, local; never fetches).
   z.strictObject({ ...common, type: z.literal("ai_readiness") }),
+  // Release 0.6.0: Google's AI features (AI Overviews, AI Mode) from Search Console (free); limit is the pages listed.
+  z.strictObject({ ...common, type: z.literal("ai_search"), limit: limit(100) }),
   // Phase 13 A: one deduplicated technical-issues list from stored results (free sources; the Ahrefs Site Audit is paid, Stage B).
   z.strictObject({
     ...common,
@@ -254,6 +256,7 @@ export const SECTION_TITLES: Record<SectionType, string> = {
   site_crawl: "Site crawl",
   bing_overview: "Bing search performance",
   ai_readiness: "AI readiness",
+  ai_search: "AI search performance",
   local_profile: "Local search (Google Business Profile)",
   ai_visibility: "AI search visibility",
   technical_issues: "Technical SEO issues",
@@ -299,6 +302,7 @@ export const SECTION_CATALOGUE: Record<SectionType, { group: SectionGroup; cost:
   local_profile: { group: "local", cost: "paid", needs: "DataForSEO and a confirmed Google Business Profile", summary: "The Google Business Profile and map-pack positions." },
   ai_visibility: { group: "ai", cost: "paid", needs: "DataForSEO with AI_VISIBILITY_ENABLED=true", summary: "AI answers (Google AI Overviews, ChatGPT) that cite the site." },
   ai_readiness: { group: "ai", cost: "free", needs: "a saved audit", summary: "llms.txt and which AI crawlers robots.txt lets in." },
+  ai_search: { group: "ai", cost: "free", needs: "Google Search Console", summary: "Clicks and impressions from Google's AI features (AI Overviews and AI Mode), their share of all search, and the top pages." },
   technical_issues: { group: "site", cost: "paid_optional", needs: "a saved audit or crawl (the Ahrefs Site Audit source is paid)", summary: "One deduplicated, severity-grouped list of technical problems from every stored source, with what changed since the last report." },
   indexing_issues: { group: "site", cost: "free", needs: "Google Search Console (uses the daily URL Inspection quota)", summary: "Google's verdict for key pages, top pages and a rotating sample of sitemap URLs, plus sitemap errors." },
   backlinks: { group: "seo_data", cost: "paid", needs: "the client's SEO data provider (DataForSEO, Ahrefs or Semrush)", summary: "Referring domains, backlinks and the provider's authority metric, with the change since last month from stored snapshots." },

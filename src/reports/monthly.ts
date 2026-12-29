@@ -1,5 +1,5 @@
 import type { Client } from "../config.js";
-import { compareSplit, markBranded, QUERY_TOTALS_NOTE, splitBranded } from "../analysis/branded.js";
+import { brandDisagreementNote, compareSplit, markBranded, parseGoogleSplit, QUERY_TOTALS_NOTE, splitBranded, type GoogleSplit } from "../analysis/branded.js";
 import { monthlyAuditSection } from "../analysis/diff.js";
 import { latestAudit, latestAuditBefore } from "../lib/audits.js";
 import { BudgetExceededError, spentThisMonth, withUsdReservation } from "../lib/budget.js";
@@ -10,11 +10,12 @@ import { ProviderUnavailableError } from "../lib/provider-ids.js";
 import { ESTIMATE_USD } from "../providers/dataforseo.js";
 import { requireDataForSeo, serp } from "../providers/seo-data.js";
 import { findQuerySpikes, SPIKE_LOOKBACK_DAYS, shiftDay, type QuerySpike } from "../analysis/query-spikes.js";
-import { fillGscMonths, type FillResult } from "../lib/gsc-monthly.js";
+import { fillGscMonths, windowStart, type FillResult } from "../lib/gsc-monthly.js";
 import { ga4HostnameBreakdown, ga4OrganicSummary, ga4TopLandingPages, type Ga4HostnameBreakdown } from "../providers/ga4.js";
-import { gscQuery, gscTotals, type GscRow } from "../providers/gsc.js";
+import { gscAiQuery, gscQuery, gscTotals, type GscRow } from "../providers/gsc.js";
 import { isBranded } from "../lib/brand.js";
 import { recordLiveRank } from "../lib/rank-history.js";
+import { aiSearchData } from "./ai-search.js";
 import { opportunitiesForMonth } from "./opportunities.js";
 import { dataOf, section } from "./section.js";
 
@@ -120,8 +121,27 @@ function brandSplitFields(split: { error: string } | { branded: unknown; nonBran
   return { branded, nonBranded, ...rest };
 }
 
+/** Google's own branded split for one period. Extra information: a failure becomes a reason, never an error. */
+export async function googleSplitFor(client: Client, range: DateRange, query: typeof gscQuery, now: number): Promise<GoogleSplit> {
+  try {
+    if (range.startDate < windowStart(now)) return { available: false, reason: "The period starts before Google's 16 months, and saved history has no branded classification." };
+    return parseGoogleSplit(await query(client, { ...range, dimensions: ["brandedClassification"] }));
+  } catch (err) {
+    return { available: false, reason: `Google's branded classification couldn't be fetched: ${stripControl(err instanceof Error ? err.message : String(err)).slice(0, 300)}` };
+  }
+}
+
+/** Google's split with the operator's note when it disagrees with the brand terms' split. */
+function crossChecked(client: Client, google: GoogleSplit, own: { branded: number; total: number }): GoogleSplit {
+  if (!google.available) return google;
+  const internalNote = brandDisagreementNote({ branded: google.branded.clicks, total: google.branded.clicks + google.nonBranded.clicks }, own);
+  if (!internalNote) return google;
+  const excluded = client.gscExcludeQueries?.length ? " Google's split also counts this client's excluded queries (gscExcludeQueries), which can explain part of the gap." : "";
+  return { ...google, internalNote: internalNote + excluded };
+}
+
 /** The branded vs non-branded comparison monthly_report puts under `search` (both periods' query rows). */
-export function brandedSplitFor(client: Client, qCur: GscRow[], qPrev: GscRow[]) {
+export function brandedSplitFor(client: Client, qCur: GscRow[], qPrev: GscRow[], google?: GoogleSplit) {
   const c = splitBranded(qCur, client);
   const p = splitBranded(qPrev, client);
   return {
@@ -136,6 +156,7 @@ export function brandedSplitFor(client: Client, qCur: GscRow[], qPrev: GscRow[])
       QUERY_TOTALS_NOTE +
       (qCur.length >= QUERY_ROW_LIMIT || qPrev.length >= QUERY_ROW_LIMIT ? ` Search Console returned the row limit (${QUERY_ROW_LIMIT}) of queries for a month, so the long tail is missing too.` : ""),
     brandTerms: client.brandTerms,
+    ...(google ? { googleSplit: crossChecked(client, google, { branded: c.branded.clicks, total: c.branded.clicks + c.nonBranded.clicks }) } : {}),
   };
 }
 
@@ -196,7 +217,7 @@ export async function monthlyReport(client: Client, opts: MonthlyReportOptions =
   const prev = monthRange(previousMonth(month));
   const yoy = monthRange(sameMonthLastYear(month));
 
-  const [gscCur, gscPrev, gscYoy, queriesCur, queriesPrev, pagesCur, pagesPrev, gaCur, gaPrev, landing, opportunities, hostScope, spikes] =
+  const [gscCur, gscPrev, gscYoy, queriesCur, queriesPrev, pagesCur, pagesPrev, gaCur, gaPrev, landing, opportunities, hostScope, spikes, aiFeatures, googleSplit] =
     await Promise.all([
       section(() => gscTotals(client, cur)),
       section(() => gscTotals(client, prev)),
@@ -213,6 +234,9 @@ export async function monthlyReport(client: Client, opts: MonthlyReportOptions =
       // D3: which hostnames GA4 left out (one more cached GA4 call), and D4: zero-click query spikes.
       section(() => ga4HostnameBreakdown(client, cur, { organicOnly: true })),
       section(() => querySpikesFor(client, cur)),
+      // 0.6.0 (free): Google's AI features, and Google's own branded split as a cross-check.
+      section(() => aiSearchData(client, { current: cur, comparisons: { previous_period: prev, previous_year: yoy }, pageLimit: 10 }, { aiQuery: gscAiQuery, query: gscQuery, now: Date.now() })),
+      googleSplitFor(client, cur, gscQuery, Date.now()),
     ]);
 
   // D5: save the newest missing months of Search Console history (at most 2 per run), after this run's own data.
@@ -264,7 +288,7 @@ export async function monthlyReport(client: Client, opts: MonthlyReportOptions =
   const qPrev = dataOf(queriesPrev);
   const brandSplit =
     qPrev && queriesCur.ok
-      ? brandedSplitFor(client, qCur, qPrev)
+      ? brandedSplitFor(client, qCur, qPrev, googleSplit)
       : { error: !queriesCur.ok ? queriesCur.error : !queriesPrev.ok ? queriesPrev.error : "unknown" };
   const ac = dataOf(gaCur);
   const ap = dataOf(gaPrev);
@@ -273,6 +297,8 @@ export async function monthlyReport(client: Client, opts: MonthlyReportOptions =
     ...new Set([gc, gp, gy].flatMap((g) => g?.notes ?? [])),
     ...historyLines,
   ];
+
+  const ai = aiFeatures.ok ? aiFeatures.data : { error: aiFeatures.error };
 
   return {
     client: { slug: client.slug, name: client.name, domain: client.domain },
@@ -284,8 +310,9 @@ export async function monthlyReport(client: Client, opts: MonthlyReportOptions =
           vsLastYear: gy ? compare(gc, gy) : null,
           ...(spikes.ok ? { querySpikes: spikes.data } : {}),
           ...brandSplitFields(brandSplit),
+          aiFeatures: ai,
         }
-      : { error: !gscCur.ok ? gscCur.error : !gscPrev.ok ? gscPrev.error : "unknown", ...brandSplitFields(brandSplit) },
+      : { error: !gscCur.ok ? gscCur.error : !gscPrev.ok ? gscPrev.error : "unknown", ...brandSplitFields(brandSplit), aiFeatures: ai },
     organicTraffic: ac && ap
       ? organicTrafficCompare(ac, ap)
       : { error: !gaCur.ok ? gaCur.error : !gaPrev.ok ? gaPrev.error : "unknown" },

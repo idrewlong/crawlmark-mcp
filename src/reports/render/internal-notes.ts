@@ -1,9 +1,9 @@
 /**
  * The internal notes file (B-C5): the `internal` parts of the narrative as one Markdown document that is never
  * given to the client. Text is parsed with the commentary parser and escaped like client Markdown, so it can't
- * become raw HTML or a link.
+ * become raw HTML or a link. crawlmark's own operator notes (the branded split's cross-check with Google) go here too.
  */
-import type { TemplateReport } from "../report-types.js";
+import type { BrandedSplitData, TemplateReport } from "../report-types.js";
 import { escapeMarkdown, looksLinky, markdownCode } from "./escape.js";
 import { internalText, parseNarrative, type Narrative, type NarrativeBlock, type Run } from "./narrative.js";
 
@@ -29,16 +29,22 @@ function blocks(text: string): string[] {
   return out;
 }
 
-/** The internal notes of a narrative, or undefined when there are none. */
+/** crawlmark's own operator note for a section: Google's branded split disagreeing with the brand terms. */
+function generatedNote(s: TemplateReport["sections"][number]): string | undefined {
+  if (s.type !== "branded_split" || s.status !== "ok") return undefined;
+  const g = (s.data as BrandedSplitData).googleSplit;
+  return g?.available ? g.internalNote : undefined;
+}
+
+/** The internal notes of a report and its narrative, or undefined when there are none. */
 export function internalNotesMarkdown(report: Pick<TemplateReport, "client" | "template" | "period" | "sections">, n: Narrative | undefined): string | undefined {
-  if (!n) return undefined;
   const parts: { title?: string; text: string }[] = [];
-  if (n.internal?.trim()) parts.push({ text: n.internal });
-  const summary = internalText(n.summary);
+  if (n?.internal?.trim()) parts.push({ text: n.internal });
+  const summary = internalText(n?.summary);
   if (summary?.trim()) parts.push({ title: "Summary", text: summary });
   for (const s of report.sections) {
-    const t = internalText(n.sections?.[s.id]);
-    if (t?.trim()) parts.push({ title: s.title, text: t });
+    const t = [internalText(n?.sections?.[s.id]), generatedNote(s)].filter((x) => x?.trim()).join("\n\n");
+    if (t) parts.push({ title: s.title, text: t });
   }
   if (!parts.length) return undefined;
   const lines = ["# Internal notes (not for the client)", "", escapeMarkdown(`${report.client.name} - ${report.template.title} - ${report.period.label}`)];

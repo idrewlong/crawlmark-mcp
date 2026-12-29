@@ -53,6 +53,7 @@ describe("template schema", () => {
     expect(y).toMatchObject({ title: "Yearly SEO review", period: { range: "last_year" }, compare: ["previous_year"], contents: true });
     expect(y.sections.map((s) => [s.id, s.type, s.optional ?? false])).toEqual([
       ["search", "search_overview", false],
+      ["ai-search", "ai_search", true],
       ["channels", "channel_yoy", false],
       ["page-types", "page_groups", false],
       ["pages", "top_pages", false],
@@ -160,7 +161,7 @@ describe("template loader", () => {
     const list = listReportTemplates(h, undefined, today);
     expect(list.templates.map((t) => [t.id, t.source])).toEqual([["monthly", "builtin"], ["quarterly", "builtin"], ["executive", "builtin"], ["technical", "builtin"], ["local", "builtin"], ["yearly", "builtin"]]);
     expect(list.files.global).toMatchObject({ exists: true, valid: false, errors: [{ path: "templates.mine.sections[0].type" }] });
-    expect(list.templates[0]).toMatchObject({ optionalSections: ["spend", "cwv", "gtm", "ranks", "ai", "issues", "indexing", "backlinks", "visibility"], paidSections: ["backlinks", "visibility"] });
+    expect(list.templates[0]).toMatchObject({ optionalSections: ["ai-search", "spend", "cwv", "gtm", "ranks", "ai", "issues", "indexing", "backlinks", "visibility"], paidSections: ["backlinks", "visibility"] });
     expect(() => resolveTemplate(loadTemplates({ homeDir: h, today }), "mine")).toThrow(/No report template "mine".*monthly.*have errors/);
   });
 
