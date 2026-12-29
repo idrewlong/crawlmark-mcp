@@ -45,6 +45,7 @@ describe("the builtin yearly template", () => {
     });
     expect(r.sections.map((s) => [s.id, s.status, s.status === "unavailable" ? s.reason : null])).toEqual([
       ["search", "ok", null],
+      ["ai-search", "unavailable", "Google's AI search data starts on 18 May 2026, after this period ended."],
       ["channels", "ok", null],
       ["page-types", "ok", null],
       ["pages", "ok", null],

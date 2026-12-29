@@ -14,7 +14,7 @@ import { toMarkdown } from "../src/reports/render/markdown.js";
 import { BUILTIN_TEMPLATES } from "../src/reports/templates/builtin.js";
 import { THEME_IDS, type ThemeId } from "../src/reports/templates/schema.js";
 import type { TemplateReport } from "../src/reports/report-types.js";
-import { fixtureReport } from "./fixtures/reports/report.js";
+import { fixtureReportBefore060 } from "./fixtures/reports/report.js";
 import { layoutReport } from "./fixtures/reports/release-b-render.js";
 
 const COMPAT = join(import.meta.dirname, "fixtures", "reports", "compat-0.2.0");
@@ -44,7 +44,7 @@ describe("cards (and no theme) equals the 0.2.0 and release-b goldens", () => {
   for (const variant of VARIANTS) {
     for (const id of ids) {
       it(`${variant.name}: ${id} md, html and docs html`, async () => {
-        const report = await fixtureReport(id === "monthly" ? {} : { template: id, include: [] });
+        const report = await fixtureReportBefore060(id === "monthly" ? {} : { template: id, include: [] });
         const narrative = id === "monthly" ? { ...NARRATIVE, sections: { search: "Search is **up**.\n\n- Clicks rose\n- CTR flat" } } : NARRATIVE;
         for (const [tag, base] of [
           ["plain", { version: "0.2.0" }],
@@ -60,7 +60,7 @@ describe("cards (and no theme) equals the 0.2.0 and release-b goldens", () => {
     }
 
     it(`${variant.name}: monthly DOCX document.xml and styles.xml`, async () => {
-      const { report, opts } = variant.apply(await fixtureReport(), { version: "0.2.0", narrative: NARRATIVE });
+      const { report, opts } = variant.apply(await fixtureReportBefore060(), { version: "0.2.0", narrative: NARRATIVE });
       const zip = await JSZip.loadAsync(await toDocx(buildReportDoc(report, opts)));
       const norm = (s: string) => s.replace(/ w:rsid\w*="[^"]*"/g, "").replace(/<wp:docPr id="\d+"/g, '<wp:docPr id="0"').replace(/r:id="rId[\w-]{20,}"/g, 'r:id="rIdX"');
       expect(norm(await zip.file("word/document.xml")!.async("string")) === read(COMPAT, "monthly.document.xml")).toBe(true);
@@ -90,7 +90,7 @@ describe("Markdown and the docs-variant HTML ignore the theme", () => {
 
 describe("T0 stubs leave every theme's HTML and DOCX at the cards output", () => {
   it.each(THEME_IDS as readonly ThemeId[])("%s", async (theme) => {
-    const report = await fixtureReport();
+    const report = await fixtureReportBefore060();
     const a = buildReportDoc(report, { version: "0.4.0" });
     const b = buildReportDoc(report, { version: "0.4.0", theme });
     // Once the HTML and Word streams land this file's cards cases stay; the other themes are checked by their own tests.

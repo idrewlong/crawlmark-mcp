@@ -120,9 +120,10 @@ A source checkout keeps its settings in the project folder instead of `~/.crawlm
 Upgrading to 0.6.0
 ------------------
 
-Update with `npx -y crawlmark-mcp@latest init` (or `npm i -g crawlmark-mcp@latest`) **on every computer that uses your report template files**. Nothing to set up: both additions are free and use the Search Console access you already gave.
+Update with `npx -y crawlmark-mcp@latest init` (or `npm i -g crawlmark-mcp@latest`) **on every computer that uses your report template files**. Both additions are free and use the Search Console access you already gave.
 
-- **AI search performance is new.** `monthly_report` has `search.aiFeatures`, and reports have an optional `ai_search` section: clicks and impressions from Google's AI Overviews and AI Mode, their share of all search, and the top pages. Add it with `--include ai-search` (or ask Claude to include it) on `monthly`, `quarterly` and `yearly`. These clicks and impressions are part of your search totals, not extra to them.
+- **AI search performance is new.** `monthly_report` has `search.aiFeatures`, and reports have an `ai_search` section: clicks and impressions from Google's AI Overviews and AI Mode, their share of all search, and the top pages. The builtin `monthly`, `quarterly` and `yearly` templates show it whenever there were AI impressions. These clicks and impressions are part of your search totals, not extra to them.
+- **Your own `monthly` or `quarterly` needs one line.** If your template file has its own `monthly` or `quarterly` (the starter file has both), it replaces the builtin one, so add `- { id: ai-search, type: ai_search }` to its `sections`. Without it, reports work as before, with no AI section.
 - **The data starts on 18 May 2026.** An earlier period has none, a period that crosses that date is marked partial, and there is no comparison with the same month last year until June 2027. Google gives no position and no queries for AI features.
 - **Google's own branded split is a cross-check.** `monthly_report` returns it as `search.googleSplit` when Google has it (many properties don't yet). If it is 10 points or more away from the split your brand terms give, the internal notes file suggests checking them. Client files never show it, and your brand terms still make the reported split.
 - **Update every computer before you use `ai_search` in a template file.** A template file that uses it doesn't load in 0.5.x or earlier ([Compatibility](docs/reports.md#compatibility-with-05x)).

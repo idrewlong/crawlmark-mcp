@@ -9,7 +9,7 @@ import { buildReportDoc } from "../src/reports/render/doc.js";
 import { CSP, fontStacks, toHtml } from "../src/reports/render/html.js";
 import { toMarkdown } from "../src/reports/render/markdown.js";
 import { footerFont, footerTemplate } from "../src/reports/render/pdf.js";
-import { fixtureReport } from "./fixtures/reports/report.js";
+import { fixtureReport, fixtureReportBefore060 } from "./fixtures/reports/report.js";
 import { layoutReport, RICH_MARK, XSS } from "./fixtures/reports/release-b-render.js";
 
 vi.mock("../src/reports/render/narrative.js", async (orig) => {
@@ -158,7 +158,7 @@ describe("cover, contents and page breaks", () => {
 });
 
 describe("commentary kinds", () => {
-  const rich = async () => buildReportDoc(await fixtureReport(), { ...v, narrative: { summary: RICH_MARK, sections: { search: RICH_MARK } } });
+  const rich = async () => buildReportDoc(await fixtureReportBefore060(), { ...v, narrative: { summary: RICH_MARK, sections: { search: RICH_MARK } } });
 
   it("Markdown golden: #### heading, numbered lists, an aligned pipe table, the chart's table, no chart reference text", async () => {
     const md = toMarkdown(await rich());

@@ -16,8 +16,8 @@ const opts = (h = home(), extra = {}) => ({ homeDir: h, today, month: "2026-09",
 describe("runTemplate", () => {
   it("runs the builtin monthly in template order, optional sections only when included", async () => {
     const r = await runTemplate(client, opts(), fakeDeps());
-    // Paid data spend is opt-in (operator information), so the default run has 11 sections.
-    expect(r.sections.map((s) => s.id)).toEqual(["search", "brand", "traffic", "queries", "query-movers", "pages", "page-movers", "landing", "tracked", "opportunities", "audit"]);
+    // Paid data spend is opt-in (operator information), so the default run has 12 sections.
+    expect(r.sections.map((s) => s.id)).toEqual(["search", "brand", "ai-search", "traffic", "queries", "query-movers", "pages", "page-movers", "landing", "tracked", "opportunities", "audit"]);
     expect(r.sections.every((s) => s.status === "ok")).toBe(true);
     expect(r.period).toMatchObject({ label: "September 2026", folderMonth: "2026-09" });
     expect(r.template).toEqual({ id: "monthly", title: "Monthly SEO report", source: "builtin" });

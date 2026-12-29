@@ -11,6 +11,8 @@ import type { GscAiRow, GscQueryOptions, GscRow } from "../src/providers/gsc.js"
 import type { AiSearchData, BrandedSplitData } from "../src/reports/report-types.js";
 import { exportReport } from "../src/reports/export.js";
 import { BUILTIN_TEMPLATES } from "../src/reports/templates/builtin.js";
+import { planRun } from "../src/reports/templates/run.js";
+import { getReportTemplate } from "../src/reports/templates/service.js";
 import { validateTemplateText } from "../src/reports/templates/schema.js";
 import * as data from "./fixtures/reports/data.js";
 import { client, fakeDeps } from "./fixtures/reports/deps.js";
@@ -73,20 +75,20 @@ async function files(report: Awaited<ReturnType<typeof fixtureReport>>, extra = 
 }
 
 describe("ai_search section", () => {
-  it("validates (limit only) and is optional next to the search sections in monthly, quarterly and yearly", () => {
+  it("validates (limit only) and is on by default next to the search sections in monthly, quarterly and yearly", () => {
     const t = (s: string) => validateTemplateText(`version: 1\ntemplates:\n  t:\n    title: T\n    sections: [${s}]\n`, { today: new Date("2026-10-13T12:00:00Z") });
     expect(t("{ id: ai-search, type: ai_search, limit: 20 }").errors).toEqual([]);
     expect(t("{ id: ai-search, type: ai_search, limit: 101 }").valid).toBe(false);
     expect(t("{ id: ai-search, type: ai_search, query: x }").valid).toBe(false);
     for (const id of ["monthly", "quarterly", "yearly"]) {
       const i = BUILTIN_TEMPLATES[id]!.sections.findIndex((s) => s.type === "ai_search");
-      expect(BUILTIN_TEMPLATES[id]!.sections[i]).toEqual({ id: "ai-search", type: "ai_search", optional: true });
+      expect(BUILTIN_TEMPLATES[id]!.sections[i]).toEqual({ id: "ai-search", type: "ai_search" });
       expect(["search_overview", "branded_split"]).toContain(BUILTIN_TEMPLATES[id]!.sections[i - 1]!.type);
     }
   });
 
   it("shows totals, share, trend and pages in every format, in plain words", async () => {
-    const report = await fixtureReport({ include: ["ai-search"] });
+    const report = await fixtureReport({});
     expect(section<AiSearchData>(report, "ai_search")).toMatchObject({ status: "ok", data: { current: { clicks: 28, impressions: 2400 }, share: { clicks: 2.5, impressions: 12 }, daily: { comparedWith: "previous_period" } } });
     const { text } = await files(report);
     for (const [f, s] of Object.entries(text)) {
@@ -105,7 +107,7 @@ describe("ai_search section", () => {
   });
 
   it("is left out of the files when there are no impressions", async () => {
-    const report = await fixtureReport({ include: ["ai-search"] }, fakeDeps({ gscAiQuery: async () => [{ keys: [], clicks: 0, impressions: 0, ctr: 0 }] }));
+    const report = await fixtureReport({}, fakeDeps({ gscAiQuery: async () => [{ keys: [], clicks: 0, impressions: 0, ctr: 0 }] }));
     expect(section(report, "ai_search")!.status).toBe("ok");
     const { text } = await files(report);
     expect(text.md).not.toContain(`## ${TITLE}`);
@@ -115,7 +117,7 @@ describe("ai_search section", () => {
   });
 
   it("a period that starts before 18 May 2026 is labelled partial, with no share", async () => {
-    const report = await fixtureReport({ template: "quarterly", month: undefined, quarter: "2026-Q2", include: ["ai-search"] } as never);
+    const report = await fixtureReport({ template: "quarterly", month: undefined, quarter: "2026-Q2", include: [] } as never);
     expect(section<AiSearchData>(report, "ai_search")).toMatchObject({ status: "ok", data: { partial: true, share: null } });
     const { text } = await files(report);
     expect(text.md).toContain("These figures cover 18 May 2026 onward");
@@ -123,25 +125,27 @@ describe("ai_search section", () => {
   });
 
   it("is unavailable for a period that ended before the data starts", async () => {
-    const s = section(await fixtureReport({ month: "2026-04", include: ["ai-search"] }), "ai_search")!;
+    const s = section(await fixtureReport({ month: "2026-04" }), "ai_search")!;
     expect(s).toMatchObject({ status: "unavailable", reason: expect.stringContaining("18 May 2026") });
+    const { text } = await files(await fixtureReport({ month: "2026-04" }));
+    expect(text.md).not.toContain(`## ${TITLE}`);
   });
 
   it("a failure stays in its own section", async () => {
-    const report = await fixtureReport({ include: ["ai-search"] }, fakeDeps({ gscAiQuery: async () => { throw new Error("HTTP 500 secret detail"); } }));
+    const report = await fixtureReport({}, fakeDeps({ gscAiQuery: async () => { throw new Error("HTTP 500 secret detail"); } }));
     expect(section(report, "ai_search")).toMatchObject({ status: "error", error: expect.stringContaining("HTTP 500") });
     expect(report.sections.filter((s) => s.status === "error")).toHaveLength(1);
     expect((await files(report)).text.md).not.toContain("secret detail");
   });
 
   it("says excluded searches are included when the client leaves some out", async () => {
-    const report = await fixtureReport({ include: ["ai-search"] }, fakeDeps(), { ...client, gscExcludeQueries: ["example login"] });
+    const report = await fixtureReport({}, fakeDeps(), { ...client, gscExcludeQueries: ["example login"] });
     expect((await files(report)).text.md).toContain("Google can't leave them out here");
   });
 
   it("shows page addresses from the data as text, never as links", async () => {
     const rows: GscAiRow[] = [{ keys: ["https://evil.example/<script>alert(1)</script>"], clicks: 1, impressions: 10, ctr: 10 }];
-    const report = await fixtureReport({ include: ["ai-search"] }, fakeDeps({ gscAiQuery: async (c, o) => (o.dimensions?.[0] === "page" ? rows : data.gscAiQuery(c, o)) }));
+    const report = await fixtureReport({}, fakeDeps({ gscAiQuery: async (c, o) => (o.dimensions?.[0] === "page" ? rows : data.gscAiQuery(c, o)) }));
     const { out } = await files(report);
     const html = readFileSync(out.files.find((f) => f.format === "html")!.path, "utf8");
     expect(html).not.toContain("<script>alert(1)");
@@ -154,6 +158,39 @@ describe("ai_search section", () => {
     writeFileSync(join(homeDir, "config", "report-templates.yaml"), "version: 1\ntemplates:\n  ai:\n    title: AI\n    sections: [{ id: x, type: ai_search, limit: 1 }]\n");
     const report = await fixtureReport({ homeDir, template: "ai", include: [] });
     expect(section<AiSearchData>(report, "ai_search")!.data.pages).toHaveLength(1);
+  });
+});
+
+describe("a template file from before 0.6.0", () => {
+  // Its own monthly replaces the builtin one and has no ai-search section.
+  const OLD = "version: 1\ntemplates:\n  monthly:\n    title: Monthly SEO report\n    period: { range: last_month }\n    compare: [previous_period, previous_year]\n    sections:\n      - { id: search, type: search_overview, metrics: [clicks, impressions, ctr, position] }\n      - { id: brand, type: branded_split }\n      - { id: cwv, type: core_web_vitals_history, optional: true }\n";
+  const prompt = readFileSync(new URL("../src/prompts/templates/monthly-report-writeup.md", import.meta.url), "utf8");
+  const AI_TEXT = "Google's AI features brought 28 clicks.";
+  /** What the prompt says to do: the ai-search key only when the template has that section, else under search. */
+  const narrativeFor = (homeDir: string) => {
+    const ids = getReportTemplate(homeDir, "monthly", client.slug).template.sections.map((s) => s.id);
+    return { summary: "A strong month.", sections: ids.includes("ai-search") ? { search: "Clicks rose.", "ai-search": AI_TEXT } : { search: `Clicks rose.\n\n${AI_TEXT}` } };
+  };
+
+  it("the write-up prompt checks the template's sections and never passes include", () => {
+    expect(prompt).not.toMatch(/include:/);
+    expect(prompt).toContain("get_report_template");
+    expect(prompt).toContain("- { id: ai-search, type: ai_search }");
+  });
+
+  it.each([["the old file", OLD, false], ["the builtin", undefined, true]])("%s plans and exports monthly with the prompt's narrative", async (_n, yaml, hasSection) => {
+    const homeDir = mkdtempSync(join(tmpdir(), "crawlmark-aisearch-old-"));
+    if (yaml) {
+      mkdirSync(join(homeDir, "config"));
+      writeFileSync(join(homeDir, "config", "report-templates.yaml"), yaml);
+    }
+    const plan = planRun(client, { homeDir, template: "monthly", month: "2026-09" });
+    expect(plan.loaded.files.global.valid).toBe(true);
+    expect(plan.sections.some((s) => s.id === "ai-search")).toBe(hasSection);
+    const report = await fixtureReport({ homeDir, template: "monthly", include: [] });
+    const { text } = await files(report, { narrative: narrativeFor(homeDir) });
+    expect(text.md).toContain("brought 28 clicks");
+    expect(text.md.includes(`## ${TITLE}`)).toBe(hasSection);
   });
 });
 
