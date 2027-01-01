@@ -22,7 +22,7 @@ To do its job, it reads data that you connect it to:
 Everything crawlmark keeps is stored on your computer, in its data folder: `~/.crawlmark` by default, or the folder set by `CRAWLMARK_HOME`. That folder holds:
 
 - your client list (`clients.yaml`) and report templates;
-- your API keys (`.env`) and Google sign-in token;
+- your API keys (`.env`) and Google sign-in token, with the email address of the Google account you signed in with;
 - a local database with cached API responses, saved audits, rank history, Search Console history and paid API spend;
 - a log of tool calls (tool name, client, duration and whether it succeeded), used only by the `usage_summary` tool;
 - reports you export (Markdown, HTML, PDF, Word and PowerPoint files).
