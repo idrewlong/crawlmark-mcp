@@ -23,10 +23,10 @@ it("shows each competing page's share of impressions as a real percentage", asyn
   const reportsDir = join(mkdtempSync(join(tmpdir(), "crawlmark-share-")), "reports");
   const out = await exportReport(report, { formats: ["md", "html"], reportsDir, branding: {}, version: "0.6.0", printer: async () => Buffer.from("%PDF-1.7") });
   for (const format of ["md", "html"]) {
-    const text = readFileSync(out.files.find((f) => f.audience === "client" && f.format === format)!.path, "utf8").replace(/<[^>]+>/g, "");
+    const text = readFileSync(out.files.find((f) => f.audience === "client" && f.format === format)!.path, "utf8");
     expect(text).toContain("Pages competing for the same query");
     expect(text).toContain("(66%)");
     expect(text).toContain("(34%)");
-    expect(text).not.toMatch(/\d{4}%/);
+    expect(text).not.toMatch(/\(\d{3,}%\)/);
   }
 });
