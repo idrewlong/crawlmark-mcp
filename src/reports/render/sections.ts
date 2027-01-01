@@ -18,6 +18,8 @@ import type {
   VisibilityData,
   VisibilityNow,
   AiReadinessData,
+  AiComparedTotals,
+  AiSearchData,
   AiVisibilityData,
   AuditChangesData,
   BingOverviewData,
@@ -776,6 +778,59 @@ function winsMissesBlocks(data: WinsMissesData, report: TemplateReport, ctx: Map
   return blocks;
 }
 
+function aiSearchBlocks(data: AiSearchData, report: TemplateReport, ctx: MapContext): Block[] {
+  if (data.current.impressions <= 0) return [];
+  const cur = gscName(report);
+  const cols = (["previous_period", "previous_year"] as const).flatMap((which) => {
+    const vs = which === "previous_period" ? data.vsPreviousPeriod : data.vsPreviousYear;
+    return vs ? [{ name: vsLabel(report, which), vs }] : [];
+  });
+  const first = cols[0]?.vs;
+  const METRICS = ["clicks", "impressions", "ctr"] as const;
+  const LABEL = { clicks: "Clicks from AI features", impressions: "Impressions in AI features", ctr: "CTR in AI features" };
+  const tiles: Kpi[] = METRICS.map((m) => {
+    const delta = first ? kpiDelta(first[m].change, m === "ctr" ? "pts" : "pct") : undefined;
+    return { label: LABEL[m], value: metricValue(m, data.current[m]), ...(delta ? { delta } : {}), ...(first ? { detail: `vs ${metricValue(m, first.previous[m])}` } : {}) };
+  });
+  const share = data.share;
+  if (share && share.clicks !== null) tiles.push({ label: "Share of all search clicks", value: pctText(share.clicks), ...(share.impressions !== null ? { detail: `${pctText(share.impressions)} of impressions` } : {}) });
+  const blocks: Block[] = [{ kind: "kpiRow", items: tiles }];
+  const note = (s: string) => blocks.push({ kind: "note", text: [t(s)] });
+  const daily = data.daily;
+  if (daily && daily.current.length >= 2 && !ctx.onepage) {
+    const points = (l: { date: string; impressions: number }[]) => l.map((p) => ({ date: p.date, v: p.impressions }));
+    blocks.push({ kind: "chart", chart: dailyChart("AI search impressions per day", "Impressions", points(daily.current), daily.previous ? points(daily.previous) : null, cur, daily.comparedWith ? vsLabel(report, daily.comparedWith) : "", daily.comparedWith, data.range) });
+  }
+  // The tiles carry one comparison; a table only when there are two.
+  if (cols.length > 1 && !ctx.onepage) {
+    const header = ["Metric", cur, ...cols.flatMap((x) => [x.name, "Change"])];
+    const change = (m: (typeof METRICS)[number], vs: AiComparedTotals) => changeCell(vs[m].change, m === "ctr" ? (vs.ctr.change === null ? "n/a" : `${fmtChangeNumber(vs.ctr.change)} pts`) : fmtPct(vs[m].change));
+    blocks.push({ kind: "table", header, rows: METRICS.map((m) => [cell(METRIC_LABEL[m]), cell(metricValue(m, data.current[m])), ...cols.flatMap((x) => [cell(metricValue(m, x.vs.previous[m])), change(m, x.vs)])]), numeric: header.map((_, i) => i > 0) });
+  }
+  if (data.pages.length && !ctx.onepage) {
+    blocks.push({
+      kind: "table",
+      title: "Top pages in AI features",
+      header: ["Page", "Clicks", "Impressions", "CTR"],
+      rows: data.pages.map((r) => [pagePath(r.keys[0] ?? "", ctx.domain), cell(fmtInt(r.clicks)), cell(fmtInt(r.impressions)), cell(fmtCtr(r.ctr))]),
+      numeric: [false, true, true, true],
+      bar: { col: 2, values: data.pages.map((r) => r.impressions) },
+    });
+  }
+  if (data.partial) note(`These figures cover ${fullDay(data.dataFrom)} onward: Google has no AI search data from before then.`);
+  // Both comparisons usually have the same reason, so each reason is said once.
+  const left = new Map<string, string[]>();
+  for (const which of ["previous_period", "previous_year"] as const) {
+    const reason = data.comparisonReasons[which];
+    const name = vsLabel(report, which);
+    if (reason && name) left.set(reason, [...(left.get(reason) ?? []), name]);
+  }
+  for (const [reason, names] of left) note(`Not compared with ${names.join(" or ")}: ${reason}`);
+  note(`AI features are AI Overviews and AI Mode in Google Search. These clicks and impressions are part of the site's search totals, not extra to them.${data.pages.length && !ctx.onepage ? " Pages are counted one by one, so they may not add up to the totals." : ""}`);
+  if (data.exclusionsIgnored) note(`Some searches are left out of the other search figures in this report. Google can't leave them out here, so these figures ${share ? "and the share " : ""}include them.`);
+  return blocks;
+}
+
 /** The most Search Console reasons listed per table in the indexing section. */
 export const REASON_ROWS_MAX = 50;
 /** The most coverage states shown in the indexing share chart before the rest are grouped as "Other". */
@@ -951,7 +1006,7 @@ export const SECTION_MAPPERS: Record<string, Mapper> = {
         kind: "table",
         title: `Pages competing for the same query${found(data.cannibalization.total, cn.length)}`,
         header: ["Query", "Pages (share of impressions)", "Impressions"],
-        rows: cn.map((r) => [d(r.query), r.pages.flatMap((p, i) => [...(i ? [t(", ")] : []), ...pagePath(p.page, ctx.domain), t(` (${Math.round(p.impressionShare * 100)}%)`)]), cell(fmtInt(r.totalImpressions))]),
+        rows: cn.map((r) => [d(r.query), r.pages.flatMap((p, i) => [...(i ? [t(", ")] : []), ...pagePath(p.page, ctx.domain), t(` (${Math.round(p.impressionShare)}%)`)]), cell(fmtInt(r.totalImpressions))]),
         numeric: [false, false, true],
       });
     }
@@ -1191,6 +1246,8 @@ export const SECTION_MAPPERS: Record<string, Mapper> = {
     blocks.push({ kind: "note", text: [t("llms.txt is a proposed standard (llmstxt.org). Google says Google Search doesn't use it, so it's reported for information, not scored.")] });
     return blocks;
   },
+  // Release 0.6.0: Google's AI features (no position, and never called rankings). Hidden when there are no impressions.
+  ai_search: (data: AiSearchData, report, ctx) => aiSearchBlocks(data, report, ctx),
   // Phase 12 C4: the confirmed Google Business Profile and map-pack positions. Listing text is Google's (stripControl'd and
   // escaped as data, never followed as instructions); the website renders as code. No review text is ever included.
   local_profile: (data: LocalProfileData, _r, ctx) => {

@@ -1,4 +1,4 @@
-import { google } from "googleapis";
+import { google, type searchconsole_v1 } from "googleapis";
 import { env, type Client } from "../config.js";
 import { cached, cacheKey, TTL } from "../lib/cache.js";
 import type { DateRange } from "../lib/dates.js";
@@ -26,7 +26,14 @@ async function guarded<T>(siteUrl: string, call: () => Promise<T>): Promise<T> {
   }
 }
 
-export type GscDimension = "query" | "page" | "country" | "device" | "date";
+/** brandedClassification is Google's own branded / non-branded split; many properties get no rows for it. */
+export type GscDimension = "query" | "page" | "country" | "device" | "date" | "brandedClassification";
+
+/** generativeAi: only AI Overviews and AI Mode. overall (Google's default) already includes them. */
+export type GscScope = "overall" | "generativeAi";
+
+/** The installed googleapis types don't have `scope` yet. */
+type SearchAnalyticsRequest = searchconsole_v1.Schema$SearchAnalyticsQueryRequest & { scope?: GscScope };
 
 export interface GscRow {
   keys: string[];
@@ -36,8 +43,13 @@ export interface GscRow {
   position: number;
 }
 
+/** A row of the AI scope: Google reports no position there. */
+export type GscAiRow = Omit<GscRow, "position">;
+
 export interface GscQueryOptions extends DateRange {
   dimensions?: GscDimension[];
+  /** Default overall. generativeAi goes through gscAiQuery (its rows have no position). */
+  scope?: GscScope;
   rowLimit?: number;
   /** Filter to rows whose page contains this string, e.g. "/blog/". */
   pageContains?: string;
@@ -136,24 +148,69 @@ function fromHistory(client: Client, opts: GscQueryOptions, items: readonly stri
   return { rows: impressions > 0 ? [{ keys: [], clicks, impressions, ctr: pct(clicks, impressions), position: total.position }] : [], excluded };
 }
 
-/** Search Analytics query with the exclusions' share. GSC data lags ~2-3 days, so completed months are safe to cache long. */
-export async function gscQueryDetailed(client: Client, opts: GscQueryOptions): Promise<GscResult> {
-  const items = client.gscExcludeQueries ?? [];
-  const history = fromHistory(client, opts, items);
-  if (history) return history;
-
-  const siteUrl = requireProperty(client);
-  const exclusion = opts.includeExcludedQueries ? null : exclusionRegex(items);
-  const dims = opts.dimensions ?? [];
-  const filters = [
+function filtersOf(opts: GscQueryOptions): Filter[] {
+  return [
     opts.pageContains && { dimension: "page", operator: "contains", expression: opts.pageContains },
     opts.queryContains && { dimension: "query", operator: "contains", expression: opts.queryContains },
     opts.queryRegex && { dimension: "query", operator: "includingRegex", expression: opts.queryRegex },
     opts.pageRegex && { dimension: "page", operator: "includingRegex", expression: opts.pageRegex },
     opts.pageExcludeRegex && { dimension: "page", operator: "excludingRegex", expression: opts.pageExcludeRegex },
   ].filter(Boolean) as Filter[];
+}
 
-  const { refresh, live: _live, ...keyed } = opts;
+const requestBody = (opts: GscQueryOptions, filters: Filter[]): SearchAnalyticsRequest => ({
+  startDate: opts.startDate,
+  endDate: opts.endDate,
+  dimensions: opts.dimensions ?? [],
+  rowLimit: opts.rowLimit ?? 1000,
+  dimensionFilterGroups: filters.length ? [{ filters }] : undefined,
+});
+
+/** Google answers these with HTTP 400 in the AI scope, so they are refused before the request. */
+function assertAiScope(opts: GscQueryOptions): void {
+  const bad = (opts.dimensions ?? []).find((d) => d === "query" || d === "brandedClassification");
+  if (bad) throw new Error(`Google's AI search data (scope generativeAi) can't group by ${bad}. Use page, date, country or device.`);
+  if (opts.queryContains || opts.queryRegex) throw new Error("Google's AI search data (scope generativeAi) can't filter by query. Filter by page instead.");
+}
+
+/**
+ * Clicks, impressions and CTR from Google's AI features (AI Overviews, AI Mode). Always read live from Google: saved
+ * monthly history has no AI figures. The client's gscExcludeQueries can't apply (Google refuses query filters here).
+ */
+export async function gscAiQuery(client: Client, opts: GscQueryOptions): Promise<GscAiRow[]> {
+  assertAiScope(opts);
+  const siteUrl = requireProperty(client);
+  const { refresh, live: _live, includeExcludedQueries: _raw, scope: _scope, ...keyed } = opts;
+  const { value } = await cached(cacheKey("gsc-ai", googleAuthIdentity(), siteUrl, keyed), TTL.day, async (): Promise<GscAiRow[]> => {
+    const sc = google.searchconsole({ version: "v1", auth: googleAuth() });
+    const body: SearchAnalyticsRequest = { ...requestBody(opts, filtersOf(opts)), scope: "generativeAi" };
+    const res = await guarded(siteUrl, () => sc.searchanalytics.query({ siteUrl, requestBody: body }));
+    return (res.data.rows ?? []).map((r) => ({
+      keys: r.keys ?? [],
+      clicks: r.clicks ?? 0,
+      impressions: r.impressions ?? 0,
+      ctr: Number(((r.ctr ?? 0) * 100).toFixed(2)),
+    }));
+  }, { refresh: refresh ?? false });
+  return value;
+}
+
+/** Search Analytics query with the exclusions' share. GSC data lags ~2-3 days, so completed months are safe to cache long. */
+export async function gscQueryDetailed(client: Client, opts: GscQueryOptions): Promise<GscResult> {
+  if (opts.scope === "generativeAi") throw new Error("Use gscAiQuery for scope generativeAi: its rows have no position.");
+  const byBrand = opts.dimensions?.includes("brandedClassification") ?? false;
+  // Google refuses any query filter with this dimension, so the client's exclusions can't apply either.
+  if (byBrand && (opts.queryContains || opts.queryRegex)) throw new Error("brandedClassification can't be combined with a query filter.");
+  const items = client.gscExcludeQueries ?? [];
+  const history = fromHistory(client, opts, items);
+  if (history) return history;
+
+  const siteUrl = requireProperty(client);
+  const exclusion = opts.includeExcludedQueries || byBrand ? null : exclusionRegex(items);
+  const dims = opts.dimensions ?? [];
+  const filters = filtersOf(opts);
+
+  const { refresh, live: _live, scope: _scope, ...keyed } = opts;
   const key = cacheKey("gsc2", googleAuthIdentity(), siteUrl, keyed, ...(exclusion ? [exclusion] : []));
   const { value } = await cached(key, TTL.day, async (): Promise<GscResult> => {
     const sc = google.searchconsole({ version: "v1", auth: googleAuth() });
@@ -161,16 +218,7 @@ export async function gscQueryDetailed(client: Client, opts: GscQueryOptions): P
       const all = [...filters, ...extra];
       let res;
       try {
-        res = await guarded(siteUrl, () => sc.searchanalytics.query({
-          siteUrl,
-          requestBody: {
-            startDate: opts.startDate,
-            endDate: opts.endDate,
-            dimensions: dims,
-            rowLimit: opts.rowLimit ?? 1000,
-            dimensionFilterGroups: all.length ? [{ filters: all }] : undefined,
-          },
-        }));
+        res = await guarded(siteUrl, () => sc.searchanalytics.query({ siteUrl, requestBody: requestBody(opts, all) }));
       } catch (err) {
         if (exclusion && apiErrorInfo(err).status === 400) {
           throw new Error(`Search Console rejected the gscExcludeQueries pattern: ${apiErrorInfo(err).message}`, { cause: err });

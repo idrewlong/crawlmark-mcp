@@ -213,6 +213,7 @@ describe("runTemplate on a 2026-11-01 clock with nothing saved before 2025-07 (Y
     const r = await runTemplate(client, { homeDir: h, today, template: "yearly", store: false }, deps());
     expect(r.sections.map((s) => [s.id, s.status])).toEqual([
       ["search", "ok"],
+      ["ai-search", "unavailable"],
       ["channels", "ok"],
       ["page-types", "ok"],
       ["pages", "ok"],

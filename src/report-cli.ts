@@ -321,8 +321,11 @@ const list = (v: string | undefined) => (v === undefined ? undefined : v.split("
 const msg = (err: unknown) => stripControl(err instanceof Error ? err.message : String(err));
 /** Sections that carry no data from a source (text and spend are always "ok"). */
 const DATA_FREE_TYPES = new Set(["text", "data_spend"]);
-/** An "ok" audit section with nothing to compare isn't data either. */
-const isEmpty = (s: { type: string; status: string; data?: unknown }) => s.status === "ok" && s.type === "audit_changes" && (s.data as { comparison: unknown } | undefined)?.comparison === null;
+/** An "ok" audit section with nothing to compare, or no AI search impressions, isn't data either. */
+const isEmpty = (s: { type: string; status: string; data?: unknown }) =>
+  s.status === "ok" &&
+  ((s.type === "audit_changes" && (s.data as { comparison: unknown } | undefined)?.comparison === null) ||
+    (s.type === "ai_search" && (s.data as { current: { impressions: number } } | undefined)?.current.impressions === 0));
 
 /**
  * `crawlmark-cli report` (D10). Exit 0: every requested report written, no section error.

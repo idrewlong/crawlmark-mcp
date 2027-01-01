@@ -19,6 +19,7 @@ export interface GscBody {
   endDate: string;
   dimensions?: string[];
   rowLimit?: number;
+  scope?: string;
   dimensionFilterGroups?: { filters: { dimension: string; operator: string; expression: string }[] }[];
 }
 

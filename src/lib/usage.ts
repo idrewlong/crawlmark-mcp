@@ -25,7 +25,7 @@ export function recordToolCall(row: ToolCallRow): void {
   insert.run(row.tool, row.client, Math.round(row.durationMs), row.ok ? 1 : 0, row.errorClass, row.ts);
 }
 
-/** Usage rows are kept this long; purge_cache deletes older ones. */
+/** Usage rows are kept this long; the retention sweep (startup, every few hours) and purge_cache delete older ones. */
 export const USAGE_RETENTION_DAYS = 365;
 
 /** Delete usage rows older than USAGE_RETENTION_DAYS. Returns the number removed. */

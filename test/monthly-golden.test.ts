@@ -10,7 +10,7 @@ import * as data from "./fixtures/reports/data.js";
 
 vi.mock("../src/providers/gsc.js", async () => {
   const d = await import("./fixtures/reports/data.js");
-  return { gscQuery: vi.fn(async (c: unknown, o: never) => d.gscQuery(c, o)), gscTotals: vi.fn(async (c: unknown, r: never) => d.gscTotals(c, r)) };
+  return { gscQuery: vi.fn(async (c: unknown, o: never) => d.gscQuery(c, o)), gscTotals: vi.fn(async (c: unknown, r: never) => d.gscTotals(c, r)), gscAiQuery: vi.fn(async (c: unknown, o: never) => d.gscAiQuery(c, o)) };
 });
 vi.mock("../src/providers/ga4.js", async () => {
   const d = await import("./fixtures/reports/data.js");
@@ -23,6 +23,8 @@ vi.mock("../src/providers/dataforseo.js", () => ({
 // The history save depends on today's date and on what earlier runs stored; a fixed answer keeps the golden stable.
 vi.mock("../src/lib/gsc-monthly.js", () => ({
   fillGscMonths: vi.fn(async () => ({ stored: ["2026-09", "2026-08"], skipped: [], failed: [] })),
+  // Fixed: the real one moves with today's date.
+  windowStart: () => "2025-06-28",
 }));
 vi.mock("../src/lib/audits.js", async () => {
   const d = await import("./fixtures/reports/data.js");

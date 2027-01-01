@@ -126,7 +126,74 @@
       "note": "Branded and non-branded totals are built from Search Console query rows, which leave out anonymized queries (rare queries Google withholds), so branded + non-branded will not add up to the site totals in vsPreviousMonth. Use them for the split, not as site totals.",
       "brandTerms": [
         "example co"
-      ]
+      ],
+      "googleSplit": {
+        "available": false,
+        "reason": "Google has no branded classification for this property and period."
+      },
+      "aiFeatures": {
+        "range": {
+          "startDate": "2026-09-01",
+          "endDate": "2026-09-30"
+        },
+        "current": {
+          "clicks": 28,
+          "impressions": 2400,
+          "ctr": 1.17
+        },
+        "partial": false,
+        "dataFrom": "2026-05-18",
+        "vsPreviousPeriod": {
+          "clicks": {
+            "value": 28,
+            "change": 16.7
+          },
+          "impressions": {
+            "value": 2400,
+            "change": 17.6
+          },
+          "ctr": {
+            "value": 1.17,
+            "change": -0.01
+          },
+          "previous": {
+            "clicks": 24,
+            "impressions": 2040,
+            "ctr": 1.18
+          }
+        },
+        "vsPreviousYear": null,
+        "comparisonReasons": {
+          "previous_year": "Google's AI search data starts on 18 May 2026."
+        },
+        "share": {
+          "clicks": 2.5,
+          "impressions": 12,
+          "overall": {
+            "clicks": 1120,
+            "impressions": 20000
+          }
+        },
+        "pages": [
+          {
+            "keys": [
+              "https://example.com/blog/water-heaters"
+            ],
+            "clicks": 18,
+            "impressions": 1500,
+            "ctr": 1.2
+          },
+          {
+            "keys": [
+              "https://example.com/services/emergency"
+            ],
+            "clicks": 9,
+            "impressions": 1100,
+            "ctr": 0.82
+          }
+        ],
+        "note": "Clicks and impressions from Google's AI features (AI Overviews and AI Mode). They are part of the overall search totals. Google reports no position and no queries for them, and page figures are counted per page, so they may not add up to the totals."
+      }
     },
     "organicTraffic": {
       "sessions": {
@@ -705,7 +772,74 @@
       "note": "Branded and non-branded totals are built from Search Console query rows, which leave out anonymized queries (rare queries Google withholds), so branded + non-branded will not add up to the site totals in vsPreviousMonth. Use them for the split, not as site totals.",
       "brandTerms": [
         "example co"
-      ]
+      ],
+      "googleSplit": {
+        "available": false,
+        "reason": "Google has no branded classification for this property and period."
+      },
+      "aiFeatures": {
+        "range": {
+          "startDate": "2026-09-01",
+          "endDate": "2026-09-30"
+        },
+        "current": {
+          "clicks": 28,
+          "impressions": 2400,
+          "ctr": 1.17
+        },
+        "partial": false,
+        "dataFrom": "2026-05-18",
+        "vsPreviousPeriod": {
+          "clicks": {
+            "value": 28,
+            "change": 16.7
+          },
+          "impressions": {
+            "value": 2400,
+            "change": 17.6
+          },
+          "ctr": {
+            "value": 1.17,
+            "change": -0.01
+          },
+          "previous": {
+            "clicks": 24,
+            "impressions": 2040,
+            "ctr": 1.18
+          }
+        },
+        "vsPreviousYear": null,
+        "comparisonReasons": {
+          "previous_year": "Google's AI search data starts on 18 May 2026."
+        },
+        "share": {
+          "clicks": 2.5,
+          "impressions": 12,
+          "overall": {
+            "clicks": 1120,
+            "impressions": 20000
+          }
+        },
+        "pages": [
+          {
+            "keys": [
+              "https://example.com/blog/water-heaters"
+            ],
+            "clicks": 18,
+            "impressions": 1500,
+            "ctr": 1.2
+          },
+          {
+            "keys": [
+              "https://example.com/services/emergency"
+            ],
+            "clicks": 9,
+            "impressions": 1100,
+            "ctr": 0.82
+          }
+        ],
+        "note": "Clicks and impressions from Google's AI features (AI Overviews and AI Mode). They are part of the overall search totals. Google reports no position and no queries for them, and page figures are counted per page, so they may not add up to the totals."
+      }
     },
     "organicTraffic": {
       "sessions": {
@@ -1287,7 +1421,74 @@
       "note": "Branded and non-branded totals are built from Search Console query rows, which leave out anonymized queries (rare queries Google withholds), so branded + non-branded will not add up to the site totals in vsPreviousMonth. Use them for the split, not as site totals.",
       "brandTerms": [
         "example co"
-      ]
+      ],
+      "googleSplit": {
+        "available": false,
+        "reason": "Google has no branded classification for this property and period."
+      },
+      "aiFeatures": {
+        "range": {
+          "startDate": "2026-07-01",
+          "endDate": "2026-07-31"
+        },
+        "current": {
+          "clicks": 22,
+          "impressions": 1920,
+          "ctr": 1.15
+        },
+        "partial": false,
+        "dataFrom": "2026-05-18",
+        "vsPreviousPeriod": {
+          "clicks": {
+            "value": 22,
+            "change": -12
+          },
+          "impressions": {
+            "value": 1920,
+            "change": -11.1
+          },
+          "ctr": {
+            "value": 1.15,
+            "change": -0.01
+          },
+          "previous": {
+            "clicks": 25,
+            "impressions": 2160,
+            "ctr": 1.16
+          }
+        },
+        "vsPreviousYear": null,
+        "comparisonReasons": {
+          "previous_year": "Google's AI search data starts on 18 May 2026."
+        },
+        "share": {
+          "clicks": 2.5,
+          "impressions": 12,
+          "overall": {
+            "clicks": 896,
+            "impressions": 16000
+          }
+        },
+        "pages": [
+          {
+            "keys": [
+              "https://example.com/blog/water-heaters"
+            ],
+            "clicks": 14,
+            "impressions": 1200,
+            "ctr": 1.17
+          },
+          {
+            "keys": [
+              "https://example.com/services/emergency"
+            ],
+            "clicks": 7,
+            "impressions": 880,
+            "ctr": 0.8
+          }
+        ],
+        "note": "Clicks and impressions from Google's AI features (AI Overviews and AI Mode). They are part of the overall search totals. Google reports no position and no queries for them, and page figures are counted per page, so they may not add up to the totals."
+      }
     },
     "organicTraffic": {
       "sessions": {

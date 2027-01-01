@@ -33,6 +33,7 @@ That one command sets up crawlmark and adds it to your AI apps: **Claude Code, C
 |---|---|
 | Claude Code, Claude Desktop, Cursor, Codex, or any MCP client | [npx and the setup wizard](#npx-and-the-setup-wizard) |
 | Claude Desktop | [Claude Desktop bundle (MCPB)](#claude-desktop-bundle-mcpb) |
+| Claude Code, as a plugin | [Claude plugin](#claude-plugin) |
 | Scheduled jobs from a checkout, or development | [From source](#from-source) |
 
 ### npx and the setup wizard
@@ -88,6 +89,22 @@ A blank field never hides a value in your crawlmark `.env` for the provider fiel
 
 The bundle doesn't include Chrome. Audits use the Chrome path from the form, or the Chrome installed on your machine. Then ask Claude to run `setup_status`, or use the `getting-started` prompt, to see what's working.
 
+### Claude plugin
+
+The crawlmark plugin adds the MCP server to Claude Code at a pinned version. Set up your credentials once with the wizard (you can skip the step that adds crawlmark to your AI apps), then add the plugin:
+
+```bash
+npx crawlmark-mcp@latest setup
+```
+
+```text
+/plugin install crawlmark --marketplace idrewlong/crawlmark-mcp
+```
+
+On Claude Code older than 2.1.275, add the marketplace first with `/plugin marketplace add idrewlong/crawlmark-mcp`, then run `/plugin install crawlmark@crawlmark`.
+
+The plugin starts `npx -y crawlmark-mcp@<version>` and reads the same `~/.crawlmark` folder as every other install. Running the wizard first also downloads the package, so the plugin's first start doesn't wait for it. See [plugins/crawlmark](plugins/crawlmark/README.md).
+
 ### From source
 
 ```bash
@@ -99,6 +116,17 @@ npm run cli -- setup
 ```
 
 A source checkout keeps its settings in the project folder instead of `~/.crawlmark`. See [Configuration](#configuration). The wizard asks which SEO data providers you have; to change that later, run `npm run cli -- setup --step provider`, or run `npm run cli -- init` again and pick it from the menu. Set `CRAWLMARK_NO_UPDATE_CHECK=1` to turn off the daily update check.
+
+Upgrading to 0.6.0
+------------------
+
+Update with `npx -y crawlmark-mcp@latest init` (or `npm i -g crawlmark-mcp@latest`) **on every computer that uses your report template files**. Both additions are free and use the Search Console access you already gave.
+
+- **AI search performance is new.** `monthly_report` has `search.aiFeatures`, and reports have an `ai_search` section: clicks and impressions from Google's AI Overviews and AI Mode, their share of all search, and the top pages. The builtin `monthly`, `quarterly` and `yearly` templates show it whenever there were AI impressions. These clicks and impressions are part of your search totals, not extra to them.
+- **Your own `monthly` or `quarterly` needs one line.** If your template file has its own `monthly` or `quarterly` (the starter file has both), it replaces the builtin one, so add `- { id: ai-search, type: ai_search }` to its `sections`. Without it, reports work as before, with no AI section.
+- **The data starts on 18 May 2026.** An earlier period has none, a period that crosses that date is marked partial, and there is no comparison with the same month last year until June 2027. Google gives no position and no queries for AI features.
+- **Google's own branded split is a cross-check.** `monthly_report` returns it as `search.googleSplit` when Google has it (many properties don't yet). If it is 10 points or more away from the split your brand terms give, the internal notes file suggests checking them. Client files never show it, and your brand terms still make the reported split.
+- **Update every computer before you use `ai_search` in a template file.** A template file that uses it doesn't load in 0.5.x or earlier ([Compatibility](docs/reports.md#compatibility-with-05x)).
 
 Upgrading to 0.5.0
 ------------------
@@ -465,7 +493,7 @@ Tools that take a `client` accept its domain (`example.com`), any URL or `www.` 
 
 | Tool | Description |
 |---|---|
-| `monthly_report` | Search Console and GA4 for the month vs the previous month and last year: top and moving queries and pages, landing pages, tracked keyword positions, top opportunities, the branded vs non-branded split, and what changed since the last audit. Also returns `notes` (GA4 sessions left out, excluded queries, history saved) and `search.querySpikes` (days when impressions jumped on a few zero-click queries). Free by default |
+| `monthly_report` | Search Console and GA4 for the month vs the previous month and last year: top and moving queries and pages, landing pages, tracked keyword positions, top opportunities, the branded vs non-branded split, clicks and impressions from Google's AI features (`search.aiFeatures`), and what changed since the last audit. Also returns `notes` (GA4 sessions left out, excluded queries, history saved) and `search.querySpikes` (days when impressions jumped on a few zero-click queries). Free by default |
 | `run_audit` | Lighthouse, axe, rendered-vs-raw HTML, index status, on-page checks and site hygiene for each key page, with optional full crawl and backlinks, Core Web Vitals history (`cruxHistory`), Tag Manager findings (`includeTagManager`) and the free local crawl (`localCrawl`). Saved, so it can be compared later |
 | `list_audits` | A client's saved audits, newest first |
 | `get_audit` | One saved audit's full result and findings |
@@ -557,7 +585,7 @@ All three take `estimateOnly: true` (the estimate and what's left of the caps, w
 
 | Tool | Description |
 |---|---|
-| `gsc_query` | Search Console search analytics. Leaves out the client's `gscExcludeQueries` unless `includeExcludedQueries: true` |
+| `gsc_query` | Search Console search analytics. Leaves out the client's `gscExcludeQueries` unless `includeExcludedQueries: true`. `scope: "generativeAi"` shows only Google's AI features (from 18 May 2026; no position, no queries, exclusions don't apply), and the `brandedClassification` dimension is Google's own branded split |
 | `gsc_history` | Saved monthly Search Console history (clicks, impressions, CTR, position, and a month's top pages, queries, devices and countries). `backfill: true` saves the months Google still has. Free ([details](#search-console-history)) |
 | `gsc_inspect_url` | Search Console URL inspection |
 | `ga4_report` | GA4 Data API report. Returns `{ rows, hostnames }`; counts only the client's GA4 hostnames unless you pass `hostnames` (up to 20) or `allHostnames: true` |
@@ -581,7 +609,7 @@ Four per-client settings, in `clients.yaml` or set from Claude with `set_client_
 | Setting | Does | Terminal |
 |---|---|---|
 | `ga4Hostnames` | Hostnames counted in GA4 numbers. Default: the domain and its `www.` form. Exact hosts, `*.example.com` for any subdomain, or `*` for no filter. Up to 20 | `crawlmark-cli clients set example.com --ga4-hostname shop.example.com --ga4-hostname "*.example.com"` (`none` goes back to the default) |
-| `gscExcludeQueries` | Search Console queries to leave out of totals and query lists, as exact text or `/regex/` (RE2). Applies to every Search Console read; `gsc_query` can show the raw numbers with `includeExcludedQueries`. Totals say how many clicks and impressions were left out; average position is not adjusted | `crawlmark-cli clients set example.com --gsc-exclude-query "/^example( co)?$/"` (`none` clears) |
+| `gscExcludeQueries` | Search Console queries to leave out of totals and query lists, as exact text or `/regex/` (RE2). Applies to every Search Console read except Google's AI features and its own branded split, which can't filter by query; `gsc_query` can show the raw numbers with `includeExcludedQueries`. Totals say how many clicks and impressions were left out; average position is not adjusted | `crawlmark-cli clients set example.com --gsc-exclude-query "/^example( co)?$/"` (`none` clears) |
 | `gtmContainerId` | Pins the Tag Manager container `gtm_audit` uses (`GTM-XXXX` or the numeric ID) | `crawlmark-cli clients set example.com --gtm-container GTM-ABC123` (`none` unpins) |
 | `pageGroups` | Page types for the yearly report sections: a name plus path prefixes (and, in clients.yaml or `set_client_profile`, RE2 regexes). First match wins; the rest is Other. Default: Home, Blog, Services, Locations. Up to 12 groups | `crawlmark-cli clients set example.com --page-group "Blog=/blog/,/news/"` (repeat for more; `none` restores the defaults) |
 
@@ -846,6 +874,11 @@ npm run inspect      # MCP Inspector
 [docs/development.md](docs/development.md) covers the code layout, adding a data source and releasing. [docs/audits.md](docs/audits.md) lists every audit and site-hygiene check.
 
 **Known limits:** the Ahrefs, Semrush and Bing Webmaster Tools integrations and AI-search visibility are in beta (built to the official docs, not yet verified against a live account), and so is local SEO apart from `local_pack`. CI runs the test suite and a packaged-install check on Linux, macOS and Windows, but the AI apps haven't been tried by hand on Windows. OAuth with a Workspace (Internal) app hasn't been tried (personal Gmail in Testing mode has). Tag Manager findings are in `run_audit` only when asked for (`includeTagManager`).
+
+Privacy policy
+--------------
+
+crawlmark runs on your computer and has no telemetry. It keeps its data in `~/.crawlmark` and sends requests only to the services you connect (Google, DataForSEO, Ahrefs, Semrush, Bing and the sites you audit). See [PRIVACY.md](PRIVACY.md) for what it collects, where it's stored, who it's shared with, how long it's kept and how to reach us.
 
 Security
 --------

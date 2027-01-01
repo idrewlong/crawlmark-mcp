@@ -53,6 +53,7 @@ describe("template schema", () => {
     expect(y).toMatchObject({ title: "Yearly SEO review", period: { range: "last_year" }, compare: ["previous_year"], contents: true });
     expect(y.sections.map((s) => [s.id, s.type, s.optional ?? false])).toEqual([
       ["search", "search_overview", false],
+      ["ai-search", "ai_search", false],
       ["channels", "channel_yoy", false],
       ["page-types", "page_groups", false],
       ["pages", "top_pages", false],

@@ -94,17 +94,23 @@ Tests point the provider base URLs at a closed local port (`test/setup.ts`) and 
 
 ## Releasing
 
-Nothing here runs automatically.
+Nothing here runs automatically, except the MCP Registry step, which runs when you publish a GitHub release.
 
 **npm package.** `prepublishOnly` refuses unless you confirm with `CRAWLMARK_PUBLISH_OK=1`, then deletes and rebuilds `dist/`, type-checks and runs the tests:
 
 ```bash
 npm login                                              # once
 git switch main && git pull                            # release from a clean, merged main
-npm version patch                                      # then set the same version in mcpb/manifest.json
+npm version patch                                      # then set the same version in the files listed below
 CRAWLMARK_PUBLISH_OK=1 npm publish --access public
 ```
 
-Only `dist/` (no source maps), `README.md`, `.env.example`, `config/clients.example.yaml`, `package.json` and a `LICENSE` file if present are published. The guard is a lifecycle script, so `--ignore-scripts` or publishing a pre-built tarball skips it; do neither. `npm pack` doesn't run the guard and ships whatever `dist/` is on disk, so run `npm run build` first. Check the contents with `npm pack` and `tar tzf crawlmark-mcp-*.tgz`.
+Set the new version in `mcpb/manifest.json`, `server.json` (both `version` fields), `plugins/crawlmark/.claude-plugin/plugin.json`, `plugins/crawlmark/.mcp.json` and the `npx` line in `plugins/crawlmark/README.md`. `test/directory-listing.test.ts` fails until they all match `package.json`.
+
+Only `dist/` (no source maps), `README.md`, `PRIVACY.md`, `.env.example`, `config/clients.example.yaml`, `package.json` and a `LICENSE` file if present are published. The guard is a lifecycle script, so `--ignore-scripts` or publishing a pre-built tarball skips it; do neither. `npm pack` doesn't run the guard and ships whatever `dist/` is on disk, so run `npm run build` first. Check the contents with `npm pack` and `tar tzf crawlmark-mcp-*.tgz`.
 
 **Claude Desktop bundle.** `npm run build:mcpb` stages `dist/`, `package.json` and the production `node_modules` (no Chrome download; unused googleapis clients pruned), adds `mcpb/manifest.json` and zips it to `build/crawlmark.mcpb` (about 41 MB). The official packer works on the same staging directory: `npx @anthropic-ai/mcpb pack build/mcpb-stage build/crawlmark.mcpb`. The manifest follows the [MCPB manifest spec](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md) and is checked by `test/mcpb-manifest.test.ts`. Attach `crawlmark.mcpb` to a GitHub release.
+
+**MCP Registry.** Publishing a GitHub release runs `.github/workflows/mcp-registry.yml`, which publishes `server.json` to the [official MCP Registry](https://registry.modelcontextprotocol.io) with GitHub's OIDC login (no secret needed). Publish to npm first: the registry checks that the npm package at that version has the matching `mcpName`. The workflow stops if the release tag, `package.json` and `server.json` disagree. To publish by hand, run `mcp-publisher login github` and `mcp-publisher publish`.
+
+**Claude plugin.** `plugins/crawlmark` is the plugin and `.claude-plugin/marketplace.json` makes this repository its marketplace. Check both with `claude plugin validate ./plugins/crawlmark` and `claude plugin validate .`. Once the plugin is listed in Claude's directory, the directory picks up new versions from the tracked branch or tag.

@@ -41,6 +41,7 @@ export function fakeDeps(over: Partial<RunDeps> = {}): RunDeps {
     googleConfigured: () => true,
     gscQuery: async (c, o) => d.gscQuery(c, o),
     gscTotals: async (c, r) => d.gscTotals(c, r),
+    gscAiQuery: async (c, o) => d.gscAiQuery(c, o),
     ga4OrganicSummary: async (c, r) => d.ga4OrganicSummary(c, r),
     ga4TopLandingPages: async (c, r, n) => d.ga4TopLandingPages(c, r, n),
     ga4OrganicDaily: async (c, r) => d.ga4OrganicDaily(c, r),

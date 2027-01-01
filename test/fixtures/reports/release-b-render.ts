@@ -7,7 +7,7 @@
 import JSZip from "jszip";
 import type { NarrativeBlock } from "../../../src/reports/render/narrative.js";
 import type { TemplateReport } from "../../../src/reports/report-types.js";
-import { fixtureReport } from "./report.js";
+import { fixtureReportBefore060 } from "./report.js";
 
 export const XSS = "<img src=x onerror=alert(1)>";
 
@@ -39,7 +39,7 @@ export const RICH_MARK = "@@RICH@@";
 
 /** The monthly fixture report with a cover, a contents list and two page breaks switched on. */
 export async function layoutReport(): Promise<TemplateReport> {
-  const r = await fixtureReport();
+  const r = await fixtureReportBefore060();
   r.template.cover = { subtitle: "Quarterly check-in", preparedFor: "Jane Doe, Example Co", preparedBy: "Example Agency", fields: ["preparedFor", "period", "generated"] };
   r.template.contents = true;
   const i = r.sections.findIndex((s) => s.id === "queries");

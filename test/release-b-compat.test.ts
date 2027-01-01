@@ -15,7 +15,7 @@ import { BUILTIN_TEMPLATES, STARTER_YAML } from "../src/reports/templates/builti
 import { getStoredReport, storeReport } from "../src/reports/templates/run.js";
 import { validateTemplateText } from "../src/reports/templates/schema.js";
 import type { TemplateReport } from "../src/reports/report-types.js";
-import { fixtureReport } from "./fixtures/reports/report.js";
+import { fixtureReportBefore060 } from "./fixtures/reports/report.js";
 
 const DIR = join(import.meta.dirname, "fixtures", "reports", "compat-0.2.0");
 const UPDATE = process.env.UPDATE_COMPAT === "1";
@@ -73,7 +73,7 @@ templates:
 describe("0.2.0 reports render byte-identically", () => {
   for (const id of ids) {
     it(`${id}: plain and with commentary + branding`, async () => {
-      const report = await fixtureReport(id === "monthly" ? {} : { template: id, include: [] });
+      const report = await fixtureReportBefore060(id === "monthly" ? {} : { template: id, include: [] });
       const narrative = id === "monthly" ? { ...NARRATIVE, sections: { search: "Search is **up**.\n\n- Clicks rose\n- CTR flat" } } : NARRATIVE;
       for (const [tag, opts] of [
         ["plain", { version: "0.2.0" }],
@@ -88,7 +88,7 @@ describe("0.2.0 reports render byte-identically", () => {
   }
 
   it("monthly DOCX document.xml and styles.xml", async () => {
-    const doc = buildReportDoc(await fixtureReport(), { version: "0.2.0", narrative: NARRATIVE });
+    const doc = buildReportDoc(await fixtureReportBefore060(), { version: "0.2.0", narrative: NARRATIVE });
     const zip = await JSZip.loadAsync(await toDocx(doc));
     // docx numbers drawings with a process-wide counter, so docPr ids depend on what rendered earlier, and chart relationship ids are random.
     const norm = (s: string) => s.replace(/ w:rsid\w*="[^"]*"/g, "").replace(/<wp:docPr id="\d+"/g, '<wp:docPr id="0"').replace(/r:id="rId[\w-]{20,}"/g, 'r:id="rIdX"');
@@ -100,7 +100,7 @@ describe("0.2.0 reports render byte-identically", () => {
 describe("a stored 0.2.0-shaped report", () => {
   const FILE = "stored-report.json";
   it("has none of the Release B fields and renders to every format", async () => {
-    if (UPDATE) golden(FILE, JSON.stringify(await fixtureReport(), null, 1));
+    if (UPDATE) golden(FILE, JSON.stringify(await fixtureReportBefore060(), null, 1));
     const raw = readFileSync(join(DIR, FILE), "utf8");
     const report = JSON.parse(raw) as TemplateReport;
     expect(report.template).not.toHaveProperty("cover");
@@ -111,11 +111,11 @@ describe("a stored 0.2.0-shaped report", () => {
     expect(toHtml(doc)).toContain("<html");
     expect((await toDocx(doc)).subarray(0, 2).toString()).toBe("PK");
     // The same output as rendering the live report: the stored JSON round trip loses nothing.
-    expect(toMarkdown(doc)).toBe(toMarkdown(buildReportDoc(await fixtureReport(), { version: "0.2.0" })));
+    expect(toMarkdown(doc)).toBe(toMarkdown(buildReportDoc(await fixtureReportBefore060(), { version: "0.2.0" })));
   });
 
   it("survives the report store round trip", async () => {
-    const report = await fixtureReport();
+    const report = await fixtureReportBefore060();
     storeReport(report);
     expect(getStoredReport(report.reportId).template).toEqual(report.template);
   });

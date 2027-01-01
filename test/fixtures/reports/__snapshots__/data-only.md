@@ -67,6 +67,34 @@ Branded share of clicks: 39.5% (34.1% in August 2026).
 
 *Branded means the query contains example co, the domain or the business name.*
 
+## AI search performance
+
+| Clicks from AI features | Impressions in AI features | CTR in AI features | Share of all search clicks |
+| ---: | ---: | ---: | ---: |
+| **28** | **2,400** | **1.17%** | **2.5%** |
+| ▲ 16.7% · vs 24 | ▲ 17.6% · vs 2,040 | – 0.0 pts · vs 1.18% | 12.0% of impressions |
+
+**Impressions by week**
+
+| Days | September 2026 | August 2026 | Change |
+| --- | ---: | ---: | ---: |
+| 1–7 Sep | 562 | 475 | +18.3% |
+| 8–14 Sep | 588 | 485 | +21.2% |
+| 15–21 Sep | 501 | 415 | +20.7% |
+| 22–28 Sep | 548 | 464 | +18.1% |
+| 29–30 Sep | 203 | 115 | +76.5% |
+
+**Top pages in AI features**
+
+| Page | Clicks | Impressions | CTR |
+| --- | ---: | ---: | ---: |
+| /blog/water-heaters | 18 | 1,500 | 1.20% |
+| /services/emergency | 9 | 1,100 | 0.82% |
+
+*Not compared with September 2025: Google's AI search data starts on 18 May 2026.*
+
+*AI features are AI Overviews and AI Mode in Google Search. These clicks and impressions are part of the site's search totals, not extra to them. Pages are counted one by one, so they may not add up to the totals.*
+
 ## Organic traffic (GA4)
 
 | Sessions | Users | Engagement rate | Key events |
@@ -214,6 +242,7 @@ Container `GTM-EXAMPLE` (example.com), live version 12: 4 tags, 3 triggers, 5 va
 - Data-only report. Built automatically from Search Console and Google Analytics. It has no written commentary.
 - Sources: Google Search Console (search), Google Analytics 4 (organic traffic), saved crawlmark audits, the Chrome UX Report and Google Tag Manager when those sections are included.
 - Search Console counts anonymized queries in its totals but not in the query tables, so the query tables don't add up to the totals.
+- AI search performance: Google Search Console's figures for AI Overviews and AI Mode, which start on 18 May 2026.
 
 ---
 crawlmark 0.1.0

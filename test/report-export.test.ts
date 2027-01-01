@@ -189,7 +189,7 @@ describe("crawlmark-cli report", () => {
     expect(await reportCommand([], flags({ client: "example.com", format: "md,html,pdf,docx", month: "2026-09" }), h.io, h.deps)).toBe(0);
     const out = h.json();
     expect(out).toMatchObject({ command: "report", dryRun: false, skipped: [], errors: [], exitCode: 0 });
-    expect(out.results[0]).toMatchObject({ client: "example.com", template: "monthly", dataOnly: true, period: { label: "September 2026" }, sections: { ok: 11, error: 0, unavailable: 0, skipped: 0 } });
+    expect(out.results[0]).toMatchObject({ client: "example.com", template: "monthly", dataOnly: true, period: { label: "September 2026" }, sections: { ok: 12, error: 0, unavailable: 0, skipped: 0 } });
     expect(out.results[0].files.map((f: { format: string }) => f.format)).toEqual(["md", "html", "pdf", "docx"]);
     expect(readdirSync(join(h.reportsDir, "example.com", "2026-09")).sort()).toEqual(["monthly-2026-09.docx", "monthly-2026-09.html", "monthly-2026-09.md", "monthly-2026-09.pdf"]);
   });
@@ -256,11 +256,16 @@ describe("crawlmark-cli report", () => {
     const boom = async () => {
       throw new Error("invalid_grant: token expired");
     };
-    const dead = { gscTotals: boom, gscQuery: boom, ga4OrganicSummary: boom, ga4TopLandingPages: boom, opportunitiesForMonth: boom, latestAudit: () => undefined };
+    const dead = { gscTotals: boom, gscQuery: boom, gscAiQuery: boom, ga4OrganicSummary: boom, ga4TopLandingPages: boom, opportunitiesForMonth: boom, latestAudit: () => undefined };
     const one = harness({}, dead);
     expect(await reportCommand([], flags({ client: "example.com", month: "2026-09" }), one.io, one.deps)).toBe(1);
     expect(one.json().skipped[0]).toMatchObject({ client: "example.com", reason: expect.stringContaining("invalid_grant") });
     expect(existsSync(one.reportsDir)).toBe(false);
+
+    // No AI impressions isn't data: still no file.
+    const noAi = harness({}, { ...dead, gscAiQuery: async () => [] });
+    expect(await reportCommand([], flags({ client: "example.com", month: "2026-09" }), noAi.io, noAi.deps)).toBe(1);
+    expect(existsSync(noAi.reportsDir)).toBe(false);
 
     // example.com fails, example.org has no Google (unavailable): nothing written.
     const all = harness({}, dead);
@@ -276,6 +281,7 @@ describe("crawlmark-cli report", () => {
         return fakeDeps({
           gscTotals: async (c, r) => (failing(c) ? boom() : ok.gscTotals(c, r)),
           gscQuery: async (c, o) => (failing(c) ? boom() : ok.gscQuery(c, o)),
+          gscAiQuery: async (c, o) => (failing(c) ? boom() : ok.gscAiQuery!(c, o)),
           ga4OrganicSummary: async (c, r) => (failing(c) ? boom() : ok.ga4OrganicSummary(c, r)),
           ga4TopLandingPages: async (c, r, n) => (failing(c) ? boom() : ok.ga4TopLandingPages(c, r, n)),
           opportunitiesForMonth: async (c, r, n) => (failing(c) ? boom() : ok.opportunitiesForMonth(c, r, n)),

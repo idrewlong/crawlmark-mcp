@@ -378,6 +378,7 @@ export function buildReportDoc(report: TemplateReport, opts: BuildOptions): Repo
   }
   if (ok("rank_trend")) about.push([txt(`Rank trends: ${whiteLabel ? "stored rank checks" : "crawlmark's stored rank checks"} (Search Console 7-day averages; live ranks${hideProviders ? "" : " from DataForSEO"} when they were checked).`)]);
   if (ok("bing_overview")) about.push([txt("Bing: Bing Webmaster Tools (free, read-only). Bing updates query and page stats weekly.")]);
+  if (ok("ai_search")) about.push([txt("AI search performance: Google Search Console's figures for AI Overviews and AI Mode, which start on 18 May 2026.")]);
   if (ok("ai_readiness")) about.push([txt(`AI readiness: robots.txt and llms.txt as read by the newest saved ${whiteLabel ? "site" : "crawlmark"} audit (free).`)]);
   if (ok("site_crawl")) about.push([txt(whiteLabel ? "Site crawl: a crawl of the site without JavaScript rendering, the newest one saved." : "Site crawl: crawlmark's own crawl of the site from this machine (free), the newest one saved.")]);
   if (ok("local_profile")) about.push([txt(`Local search: Google Business Profile and Google Maps results${hideProviders ? "" : " via DataForSEO"} (paid).`)]);

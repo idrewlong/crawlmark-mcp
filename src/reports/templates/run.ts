@@ -17,15 +17,17 @@ import { BudgetExceededError } from "../../lib/budget.js";
 import { spendKeys } from "../../lib/spend.js";
 import { stripControl } from "../../lib/terminal-text.js";
 import type { StoredAudit } from "../../analysis/diff.js";
-import type { GscQueryOptions, GscRow } from "../../providers/gsc.js";
+import type { GscAiRow, GscQueryOptions, GscRow } from "../../providers/gsc.js";
 import { computeHighlights } from "../highlights.js";
-import { brandedSplitFor, compare, ga4ScopeNote, gscExclusionNote, liveRanksAvailability, movers, organicTrafficCompare, QUERY_ROW_LIMIT, querySpikesFor, saveRecentHistory, trackedKeywordRows, type Ga4Summary, type PeriodTotals } from "../monthly.js";
+import { brandedSplitFor, compare, ga4ScopeNote, googleSplitFor, gscExclusionNote, liveRanksAvailability, movers, organicTrafficCompare, QUERY_ROW_LIMIT, querySpikesFor, saveRecentHistory, trackedKeywordRows, type Ga4Summary, type PeriodTotals } from "../monthly.js";
 import { spikeNote, type QuerySpike } from "../../analysis/query-spikes.js";
 import type { Ga4HostnameBreakdown } from "../../providers/ga4.js";
 import { aiReadinessFrom } from "../ai-readiness.js";
+import { aiSearchData, AiSearchNoDataError } from "../ai-search.js";
 import type { SiteHygiene } from "../../analysis/hygiene.js";
 import type {
   AiReadinessData,
+  AiSearchData,
   AiVisibilityData,
   AuditChangesData,
   BingOverviewData,
@@ -99,6 +101,8 @@ export interface RunDeps {
   googleConfigured(): boolean;
   gscQuery(client: Client, opts: GscQueryOptions): Promise<GscRow[]>;
   gscTotals(client: Client, range: DateRange): Promise<PeriodTotals>;
+  /** Release 0.6.0 (ai_search): Search Console's AI scope (optional: without it the section is unavailable). */
+  gscAiQuery?(client: Client, opts: GscQueryOptions): Promise<GscAiRow[]>;
   ga4OrganicSummary(client: Client, range: DateRange): Promise<Ga4Summary>;
   ga4TopLandingPages(client: Client, range: DateRange, limit: number): Promise<Record<string, string | number>[]>;
   /** Organic sessions per day, for the report files' trend chart (optional: without it the chart is left out). */
@@ -226,6 +230,7 @@ export async function loadDefaultRunDeps(): Promise<RunDeps> {
     googleConfigured: google.googleConfigured,
     gscQuery: gsc.gscQuery,
     gscTotals: gsc.gscTotals,
+    gscAiQuery: gsc.gscAiQuery,
     ga4OrganicSummary: ga4.ga4OrganicSummary,
     ga4TopLandingPages: ga4.ga4TopLandingPages,
     ga4OrganicDaily: ga4.ga4OrganicDaily,
@@ -451,7 +456,7 @@ export class SectionUnavailableError extends Error {
   override name = "SectionUnavailableError";
 }
 
-const GSC_TYPES = new Set(["search_overview", "branded_split", "top_queries", "query_movers", "top_pages", "page_movers", "tracked_keywords", "opportunities", "indexing_issues", "page_groups", "content_by_year", "wins_misses"]);
+const GSC_TYPES = new Set(["search_overview", "branded_split", "ai_search", "top_queries", "query_movers", "top_pages", "page_movers", "tracked_keywords", "opportunities", "indexing_issues", "page_groups", "content_by_year", "wins_misses"]);
 const GA4_TYPES = new Set(["organic_traffic", "landing_pages", "channel_yoy"]);
 /** C2a: the Search Console sections that read the period's range (indexing_issues is URL Inspection, not period-based). */
 const GSC_RANGE_TYPES = new Set([...GSC_TYPES].filter((t) => t !== "indexing_issues"));
@@ -688,7 +693,16 @@ export async function runTemplate(client: Client, opts: RunOptions, deps: RunDep
     branded_split: async (): Promise<BrandedSplitData> => {
       const qc = await queries(gscCur);
       const qp = gscPrim ? await queries(gscPrim.range) : [];
-      return { comparedWith: gscPrim?.which ?? null, ...brandedSplitFor(client, qc, qp) };
+      return { comparedWith: gscPrim?.which ?? null, ...brandedSplitFor(client, qc, qp, await googleSplitFor(client, gscCur, deps.gscQuery, now)) };
+    },
+    ai_search: async (s: Extract<SectionSpec, { type: "ai_search" }>): Promise<AiSearchData> => {
+      if (!deps.gscAiQuery) throw new SectionUnavailableError("Google's AI search data isn't available in this run");
+      try {
+        return await aiSearchData(client, { current: gscCur, comparisons: gscPeriod.comparisons, pageLimit: s.limit ?? 10, daily: true }, { aiQuery: deps.gscAiQuery, query: deps.gscQuery, now });
+      } catch (err) {
+        if (err instanceof AiSearchNoDataError) throw new SectionUnavailableError(err.message);
+        throw err;
+      }
     },
     organic_traffic: async (s: Extract<SectionSpec, { type: "organic_traffic" }>): Promise<OrganicTrafficData> => {
       const c = await ga4(cur);
